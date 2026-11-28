@@ -1,0 +1,29 @@
+{
+  "id": "maze-generator",
+  "title": "Maze Generator",
+  "description": "Generate complete maze scenes in one click: a painted map, walls, normal, locked and secret doors, and dynamic lighting. Open it with the Generate Maze button in the Scenes sidebar.",
+  "version": "1.0.0",
+  "compatibility": {
+    "minimum": "11",
+    "verified": "13"
+  },
+  "authors": [
+    { "name": "tritoch" }
+  ],
+  "url": "https://github.com/tritoch99/foundry-maze-generator",
+  "manifest": "https://github.com/tritoch99/foundry-maze-generator/releases/latest/download/module.json",
+  "download": "https://github.com/tritoch99/foundry-maze-generator/releases/latest/download/maze-generator.zip",
+  "bugs": "https://github.com/tritoch99/foundry-maze-generator/issues",
+  "readme": "https://github.com/tritoch99/foundry-maze-generator#readme",
+  "scripts": [
+    "scripts/core/maze.js",
+    "scripts/core/geometry.js",
+    "scripts/core/render.js",
+    "scripts/core/export.js",
+    "scripts/core/config.js",
+    "scripts/module.js"
+  ],
+  "styles": [
+    "styles/maze-generator.css"
+  ]
+}

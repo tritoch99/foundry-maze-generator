@@ -1,0 +1,110 @@
+/* Maze Generator module styles. Everything is scoped to the dialog. */
+.maze-generator-open {
+  flex: 1 1 100%;
+  margin-top: 4px;
+}
+
+.maze-generator-dialog .mg-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.25fr);
+  gap: 12px;
+  align-items: start;
+}
+.maze-generator-dialog .mg-controls {
+  max-height: 68vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.maze-generator-dialog fieldset {
+  margin: 0 0 8px;
+  padding: 4px 8px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+}
+.maze-generator-dialog legend {
+  font-weight: bold;
+  padding: 0 4px;
+}
+.maze-generator-dialog label {
+  display: block;
+  margin: 6px 0 0;
+}
+.maze-generator-dialog label input:not([type="checkbox"]),
+.maze-generator-dialog label select {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+}
+.maze-generator-dialog label.mg-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.maze-generator-dialog label.mg-check input {
+  width: auto;
+  margin: 0;
+  flex: none;
+}
+.maze-generator-dialog input[type="color"] {
+  height: 26px;
+  padding: 1px;
+}
+.maze-generator-dialog .mg-val {
+  float: right;
+  opacity: 0.8;
+}
+.maze-generator-dialog .mg-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+}
+.maze-generator-dialog .mg-row input {
+  flex: 1;
+  margin: 0;
+}
+.maze-generator-dialog .mg-row button {
+  flex: 0 0 32px;
+  width: 32px;
+  margin: 0;
+  line-height: 24px;
+}
+.maze-generator-dialog .mg-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.maze-generator-dialog .mg-grid3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.maze-generator-dialog .mg-side {
+  position: sticky;
+  top: 0;
+}
+.maze-generator-dialog .mg-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+.maze-generator-dialog .mg-overlays {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+}
+.maze-generator-dialog .mg-stats {
+  margin: 6px 0 0;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+.maze-generator-dialog .mg-warn {
+  margin: 4px 0 0;
+  color: #e08a2c;
+  font-size: 0.85em;
+}
+.maze-generator-dialog .mg-warn:empty {
+  display: none;
+}

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Maze Generator – mock Foundry harness</title>
+  <!-- Development harness: fakes just enough of the Foundry API (v11/v12/v13) to run the
+       module's real code. Open with ?gen=11, ?gen=12 or ?gen=13. Not shipped with the module. -->
+  <link rel="stylesheet" href="../maze-generator/styles/maze-generator.css" />
+  <style>
+    body { font-family: system-ui, sans-serif; background: #2b2a33; color: #eee; margin: 0; display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    #scenes { background: #1c1b22; padding: 8px; border-right: 1px solid #444; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+    button { background: #444; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+    main { padding: 12px; overflow: auto; }
+    dialog.mock { position: fixed; inset: 20px auto auto 280px; width: 900px; max-width: calc(100vw - 300px); background: #302f38; color: #eee; border: 1px solid #777; border-radius: 8px; padding: 0; z-index: 10; }
+    dialog.mock header { padding: 6px 10px; background: #222; font-weight: bold; }
+    dialog.mock .body { padding: 10px; }
+    dialog.mock footer { display: flex; gap: 8px; padding: 8px 10px; }
+    dialog.mock footer button { flex: 1; padding: 6px; }
+    input, select { background: #22212a; color: #eee; border: 1px solid #555; border-radius: 3px; padding: 3px; box-sizing: border-box; }
+    #result img { max-width: 100%; }
+    pre { white-space: pre-wrap; font-size: 12px; background: #1c1b22; padding: 8px; }
+  </style>
+</head>
+<body>
+  <section id="scenes">
+    <header class="directory-header"><div class="header-actions action-buttons"><button>Create Scene</button><button>Create Folder</button></div></header>
+    <p id="gen"></p>
+  </section>
+  <main><div id="result"></div><pre id="log"></pre></main>
+
+  <script>
+    const G = parseInt(new URLSearchParams(location.search).get('gen') || '13', 10);
+    document.getElementById('gen').textContent = `Mock Foundry v${G}`;
+    const log = (...a) => { document.getElementById('log').textContent += a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ') + '\n'; };
+    window.mockLog = [];
+
+    // ---- Hooks
+    const hooks = {};
+    window.Hooks = {
+      once: (n, f) => (hooks[n] ||= []).push(f),
+      on: (n, f) => (hooks[n] ||= []).push(f),
+      callAll: (n, ...a) => (hooks[n] || []).forEach((f) => f(...a)),
+    };
+    // ---- game
+    const store = {};
+    window.game = {
+      release: { generation: G }, version: `${G}.0`,
+      user: { isGM: true, id: 'user123' },
+      system: G >= 12 ? { grid: { distance: 5, units: 'ft' } } : { gridDistance: 5, gridUnits: 'ft' },
+      settings: {
+        register: (m, k, o) => { store[k] = o.default; },
+        get: (m, k) => store[k],
+        set: async (m, k, v) => { store[k] = v; return v; },
+      },
+      modules: new Map([['maze-generator', { id: 'maze-generator' }]]),
+    };
+    window.ui = { notifications: { info: (m) => log('INFO', m), warn: (m) => log('WARN', m), error: (m) => log('ERROR', m) } };
+
+    // ---- FilePicker
+    const dirs = new Set();
+    class MockFP {
+      static async browse(src, path) { if (!dirs.has(path)) throw new Error('no dir ' + path); return { dirs: [], files: [] }; }
+      static async createDirectory(src, path) { mockLog.push(['mkdir', src, path]); dirs.add(path); return {}; }
+      static async upload(src, path, file, body, opts) {
+        mockLog.push(['upload', src, path, file.name, file.type, file.size, opts]);
+        window.lastUpload = file;
+        return { status: 'success', path: `${path}/${file.name}`, message: 'ok' };
+      }
+    }
+
+    // ---- DialogV2 (v12/v13) and Dialog (v11)
+    class MockDialogV2 {
+      static wait(o) {
+        return new Promise((resolve) => {
+          const dlg = document.createElement('dialog');
+          dlg.className = 'mock application ' + (o.classes || []).join(' ');
+          const form = document.createElement('form');
+          const hdr = document.createElement('header'); hdr.textContent = o.window?.title;
+          const body = document.createElement('div'); body.className = 'body dialog-content';
+          if (typeof o.content === 'string') body.innerHTML = o.content; else body.append(o.content);
+          const foot = document.createElement('footer');
+          form.append(body, foot);
+          dlg.append(hdr, form);
+          const app = { element: dlg };
+          for (const b of o.buttons) {
+            const btn = document.createElement('button');
+            btn.type = 'submit'; btn.dataset.action = b.action; btn.textContent = b.label;
+            btn.addEventListener('click', async (ev) => {
+              ev.preventDefault();
+              const r = b.callback ? await b.callback(ev, btn, G >= 13 ? app : dlg) : b.action;
+              dlg.remove(); resolve(r);
+            });
+            foot.append(btn);
+          }
+          document.body.append(dlg);
+          dlg.show();
+          o.render?.(new Event('render'), G >= 13 ? app : dlg);
+        });
+      }
+    }
+    class MockDialog {
+      constructor(data, options) { this.data = data; this.options = options; }
+      render() {
+        const el = document.createElement('div');
+        el.className = 'mock-app ' + (this.options.classes || []).join(' ');
+        const dlg = document.createElement('dialog'); dlg.className = 'mock ' + (this.options.classes || []).join(' ');
+        const content = document.createElement('div'); content.className = 'body dialog-content'; content.innerHTML = this.data.content;
+        const foot = document.createElement('footer');
+        for (const [k, b] of Object.entries(this.data.buttons)) {
+          const btn = document.createElement('button'); btn.dataset.button = k; btn.textContent = b.label;
+          btn.addEventListener('click', (ev) => { ev.preventDefault(); b.callback?.([dlg]); dlg.remove(); this.data.close?.(); });
+          foot.append(btn);
+        }
+        dlg.append(content, foot); document.body.append(dlg); dlg.show();
+        this.data.render?.([content]);
+        return this;
+      }
+    }
+
+    window.foundry = { applications: { api: {}, apps: {} }, utils: {} };
+    if (G >= 12) foundry.applications.api.DialogV2 = MockDialogV2;
+    if (G >= 13) foundry.applications.apps.FilePicker = { implementation: MockFP };
+    // Like real Foundry v11/v12, define FilePicker/Dialog as global *lexical* bindings
+    // (top-level class declarations), which are not properties of window.
+    if (G < 13) {
+      const s = document.createElement('script');
+      s.textContent = `const FilePicker = window.__MockFP;${G < 12 ? ' const Dialog = window.__MockDialog;' : ''}`;
+      window.__MockFP = MockFP;
+      window.__MockDialog = MockDialog;
+      document.head.append(s);
+    }
+
+    // ---- Scene
+    window.Scene = {
+      create: async (data) => {
+        window.lastSceneData = data;
+        mockLog.push(['Scene.create', data.name]);
+        return {
+          name: data.name,
+          createThumbnail: async (o) => { mockLog.push(['thumb', o.img]); return { thumb: 'data:thumb' }; },
+          update: async (u) => mockLog.push(['update', Object.keys(u)]),
+          view: async () => {
+            mockLog.push(['view']);
+            const url = URL.createObjectURL(window.lastUpload);
+            document.getElementById('result').innerHTML = `<h3>Created: ${data.name}</h3><img src="${url}">`;
+          },
+        };
+      },
+    };
+  </script>
+  <script src="../maze-generator/scripts/core/maze.js"></script>
+  <script src="../maze-generator/scripts/core/geometry.js"></script>
+  <script src="../maze-generator/scripts/core/render.js"></script>
+  <script src="../maze-generator/scripts/core/export.js"></script>
+  <script src="../maze-generator/scripts/core/config.js"></script>
+  <script src="../maze-generator/scripts/module.js"></script>
+  <script>
+    Hooks.callAll('init');
+    Hooks.callAll('ready');
+    const dirEl = document.getElementById('scenes');
+    Hooks.callAll('renderSceneDirectory', {}, G >= 13 ? dirEl : [dirEl], {});
+    log('Module API:', Object.keys(game.modules.get('maze-generator').api || {}));
+  </script>
+</body>
+</html>

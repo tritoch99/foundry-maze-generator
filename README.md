@@ -1,0 +1,144 @@
+# Maze Generator for Foundry VTT
+
+Make a complete, ready-to-play maze scene in one click: a painted map, walls, doors (including locked and secret ones) and atmospheric lighting. Everything is set up for you, so you can drop your tokens in and play.
+
+**Works with Foundry VTT v11, v12 and v13.** It works with any game system.
+
+---
+
+## 📦 Install
+
+Copy this **manifest URL**:
+
+```
+https://github.com/tritoch99/foundry-maze-generator/releases/latest/download/module.json
+```
+
+1. In Foundry's setup screen, open **Add-on Modules** → **Install Module**.
+2. Paste the URL into **Manifest URL** at the bottom, then click **Install**.
+3. Launch your world and go to **Game Settings** → **Manage Modules**. Enable **Maze Generator**.
+
+Foundry will tell you when an update is available, and you can update from the same Add-on Modules screen.
+
+<details>
+<summary>Manual install (without the manifest URL)</summary>
+
+1. Download `maze-generator.zip` from the [latest release](https://github.com/tritoch99/foundry-maze-generator/releases/latest).
+2. Unzip it into a folder called `maze-generator` inside your Foundry user data's `Data/modules/` folder. To find your user data folder, look at *Setup → Configuration → User Data Path*.
+3. Restart Foundry and enable the module in your world.
+</details>
+
+---
+
+## 🧭 How to use
+
+1. As the **GM**, open the **Scenes** tab in the sidebar.
+2. Click **Generate Maze**.
+3. Adjust the settings. The preview updates as you go. Click 🎲 to roll a new random maze.
+4. Click **Create Scene**.
+
+The new scene opens with everything in place. The map image is saved in your `Data/maze-maps/` folder; you can change the folder in the dialog or in the module settings.
+
+> **Tip:** each maze comes from a *seed*, a short phrase like `howling-vault-417`. Type the same seed again to get the same maze. The dialog remembers the rest of your settings for next time.
+
+---
+
+## ⚙️ What you can set
+
+| Section | Options |
+|---|---|
+| **Maze** | Size (columns × rows), corridor width (1–3 squares), border, layout style, loops, entrance and exit |
+| **Rooms & doors** | Number and size of rooms, exits per room, doors on room exits and in corridors, % secret, % locked, secret shortcuts through walls |
+| **Look** | 6 themes, wall thickness, image resolution, baked-in grid, torch sconces, treasure chests |
+| **Lighting** | Darkness level or a preset (pitch black / gloomy / fully lit), global illumination, wall lights (torch, candle, arcane, eerie, hellfire, lantern) with spacing and radius, room lights, entrance and exit lights, glowing treasure dead ends |
+| **Scene** | Image folder, grid distance and units (taken from your game system), a hidden GM-only drawing of the solution path, whether to open the scene when done |
+
+**Layout styles**
+- **Winding:** long, twisting corridors.
+- **Balanced:** a mix of long and short passages.
+- **Branchy:** lots of short dead ends.
+- **Chaotic:** an irregular, unpredictable layout.
+
+**Themes:** stone dungeon, hedge garden, ice cavern, infernal forge, bone crypt and blueprint.
+
+**What ends up in the scene**
+- **Walls** block movement, sight, light and sound.
+- **Doors** are real Foundry doors. Locked doors start locked, and secret doors look like plain wall to players.
+- **Lights** cast shadows off the walls and use Foundry's flicker and pulse animations.
+- **Fog of war** and token vision are switched on.
+
+---
+
+## 💡 Tips
+
+- **Open-air hedge maze:** use the *Hedge garden* theme, *Fully lit* ambient and *Openings in the outer wall*.
+- **Horror crawl:** use *Pitch black* ambient, *Eerie wisps* lights and a light spacing of 6 or more.
+- **Map size:** the image is (columns × corridor width + 2 × border) × pixels per square. The default 14 × 10 maze is 3000 × 2200 px. Very large maps (over about 8000 px) load slowly for players, so lower *Pixels per grid square* for huge mazes.
+- **Finding the way:** turn on *Hidden GM drawing of the solution path*. Only GMs can see it, on the Drawings layer.
+
+---
+
+## 🧙 Macros
+
+You can open the generator or create scenes from a macro:
+
+```js
+const api = game.modules.get('maze-generator').api;
+
+api.open(); // open the generator window
+
+// or create a scene directly, without the dialog:
+await api.createScene({
+  name: 'Hedge Maze', theme: 'hedge', cols: 20, rows: 16,
+  ambient: 'day', darkness: 0, globalLight: true, openScene: false,
+});
+```
+
+Anything you leave out uses the default. The option names match the dialog's fields; see `DEFAULT_VALUES` in [`config.js`](maze-generator/scripts/core/config.js) for the full list. Each generated light is tagged with `flags.maze-generator.kind` (`torch`, `room`, `entrance`, `exit` or `glow`), so a macro can find and change them later.
+
+---
+
+## 🌐 No Foundry handy? The standalone web page
+
+`index.html` in this repository runs the same generator in any browser, with no install. Download or clone the repo and open the file. Then:
+
+- **⬇ Foundry scene (.zip):** contains the map image and a scene file.
+  1. Upload the image to your Foundry `Data/maze-maps/` folder.
+  2. Create an empty scene.
+  3. Right-click it → **Import Data** → pick the `.json` file.
+- **⬇ Universal VTT (.dd2vtt):** one file with the image built in, for the [Universal Battlemap Importer](https://foundryvtt.com/packages/dd-import) module. This format has no secret doors, and the importer ignores darkness settings.
+
+The web page also has a darkness preview that shows how each light is blocked by the walls.
+
+---
+
+## 🐞 Problems or ideas?
+
+Please [open an issue](https://github.com/tritoch99/foundry-maze-generator/issues). Mention your Foundry version, and any red error message or error from the browser console (F12).
+
+---
+
+## 🛠️ For developers
+
+```
+maze-generator/                 the Foundry module (also holds the generator core)
+  module.json                   manifest
+  scripts/core/                 maze algorithms, geometry & lights, painter, exporters, config
+  scripts/module.js             Foundry hooks, dialog, upload, scene creation, macro API
+  styles/maze-generator.css
+index.html, css/, js/app.js     standalone web page (loads the same core scripts)
+dev/foundry-mock.html           test harness that fakes the Foundry v11/v12/v13 APIs (?gen=11|12|13)
+tools/package_module.py         builds dist/module.json + dist/maze-generator.zip
+.github/workflows/release.yml   attaches those two files to each GitHub release
+```
+
+**Releasing a new version**
+
+1. On GitHub, go to **Releases** → **Draft a new release**.
+2. Create a tag like `v1.1.0`, then click **Publish**.
+
+The *Release module* workflow builds the module for that version and attaches `module.json` and `maze-generator.zip` to the release. The manifest URL above always points at the latest release, so Foundry users get the update automatically. You don't need to edit the version in `module.json` by hand.
+
+**Local testing**
+- Run `python3 -m http.server 8765` in the repo, then open `http://localhost:8765/dev/foundry-mock.html?gen=13` (or `11` / `12`).
+- To try it in a real Foundry, symlink `maze-generator/` into `Data/modules/`.
