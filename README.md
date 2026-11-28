@@ -39,7 +39,23 @@ Foundry will tell you when an update is available, and you can update from the s
 3. Adjust the settings. The preview updates as you go. Click 🎲 to roll a new random maze.
 4. Click **Create Scene**.
 
+<p align="center">
+  <img src="docs/images/screenshots/dialog-box1.png" alt="The Maze Generator window in Foundry: settings on the left, a live preview of the maze on the right" width="800">
+  <br><sub><i>The generator window: settings on the left, a live preview on the right.</i></sub>
+</p>
+
 The new scene opens with everything in place. The map image is saved in your `Data/maze-maps/` folder; you can change the folder in the dialog or in the module settings.
+
+<table>
+  <tr>
+    <td width="42%"><img src="docs/images/screenshots/maze-options.png" alt="The preview with the solution path overlay switched on"></td>
+    <td width="58%"><img src="docs/images/screenshots/example-maze.png" alt="The finished maze scene in Foundry: dark corridors lit by wall torches and lit rooms, with walls casting shadows"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Check the route before you commit</b><br><sub>preview with <i>Show solution</i> switched on</sub></td>
+    <td align="center"><b>The finished scene in Foundry</b><br><sub>dynamic lights, doors and shadows, ready to play</sub></td>
+  </tr>
+</table>
 
 > **Tip:** each maze comes from a *seed*, a short phrase like `howling-vault-417`. Type the same seed again to get the same maze. The dialog remembers the rest of your settings for next time.
 
@@ -54,6 +70,12 @@ The new scene opens with everything in place. The map image is saved in your `Da
 | **Look** | 6 themes, wall thickness, image resolution, baked-in grid, torch sconces, treasure chests |
 | **Lighting** | Darkness level or a preset (pitch black / gloomy / fully lit), global illumination, wall lights (torch, candle, arcane, eerie, hellfire, lantern) with spacing and radius, room lights, entrance and exit lights, glowing treasure dead ends |
 | **Scene** | Image folder, grid distance and units (taken from your game system), a hidden GM-only drawing of the solution path, whether to open the scene when done |
+
+<details>
+<summary>📸 See the Lighting and Scene options</summary>
+<br>
+<img src="docs/images/screenshots/dialog-box2.png" alt="Lighting and Scene options: darkness level, global illumination, light sources, spacing, radii, room lights, entrance lights, glowing dead ends, image folder, grid distance and units, solution drawing, open scene when created" width="380">
+</details>
 
 **Layout styles**
 - **Winding:** long, twisting corridors.
