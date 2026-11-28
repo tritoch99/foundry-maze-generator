@@ -4,6 +4,8 @@ Make a complete, ready-to-play maze scene in one click: a painted map, walls, do
 
 **Works with Foundry VTT v11, v12 and v13.** It works with any game system.
 
+![A generated stone-dungeon maze with three wooden-floored rooms, doors, wall torches and treasure chests](docs/images/hero.webp)
+
 ---
 
 ## 📦 Install
@@ -61,7 +63,21 @@ The new scene opens with everything in place. The map image is saved in your `Da
 
 **Themes:** stone dungeon, hedge garden, ice cavern, infernal forge, bone crypt and blueprint.
 
+![The same maze painted in all six themes: stone dungeon, hedge garden, ice cavern, infernal forge, bone crypt and blueprint](docs/images/themes.webp)
+
 **What ends up in the scene**
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/walls.webp" alt="Hedge maze with its Foundry walls shown in red and doors in blue"></td>
+    <td width="50%"><img src="docs/images/lighting.webp" alt="Pitch-black dungeon lit only by wall torches, with shadows cast by the walls"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Walls and doors are placed for you</b><br><sub>red = walls · blue = doors · yellow = locked · purple = secret</sub></td>
+    <td align="center"><b>Lights are shaded by the walls</b><br><sub>pitch-black ambient with wall torches and glowing treasure</sub></td>
+  </tr>
+</table>
+
 - **Walls** block movement, sight, light and sound.
 - **Doors** are real Foundry doors. Locked doors start locked, and secret doors look like plain wall to players.
 - **Lights** cast shadows off the walls and use Foundry's flicker and pulse animations.
@@ -75,6 +91,10 @@ The new scene opens with everything in place. The map image is saved in your `Da
 - **Horror crawl:** use *Pitch black* ambient, *Eerie wisps* lights and a light spacing of 6 or more.
 - **Map size:** the image is (columns × corridor width + 2 × border) × pixels per square. The default 14 × 10 maze is 3000 × 2200 px. Very large maps (over about 8000 px) load slowly for players, so lower *Pixels per grid square* for huge mazes.
 - **Finding the way:** turn on *Hidden GM drawing of the solution path*. Only GMs can see it, on the Drawings layer.
+
+  <img src="docs/images/solution.webp" alt="Hedge maze with the solution path from entrance to exit drawn in pink" width="600">
+
+  *The pink line is the solution path, visible to the GM only.*
 
 ---
 
