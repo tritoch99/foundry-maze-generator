@@ -310,18 +310,24 @@
         if (sides.length) border.push([r, c, sides]);
       }
     if (!border.length) return;
-    // Pick entrance on the west/north side, then the farthest border cell as exit
-    const westish = border.filter(([, , s]) => s.includes(3) || s.includes(0));
-    const [er, ec, es] = rng.pick(westish.length ? westish : border);
+    // Cross the maze along its longer axis: entrance on one wall, exit on the opposite wall,
+    // at the point farthest (by walking distance) from the entrance.
+    let inSide = m.cols >= m.rows ? 3 : 0; // west or north
+    if (rng.chance(0.5)) inSide = (inSide + 2) % 4; // sometimes start from the east/south
+    const outSide = (inSide + 2) % 4;
+    const onSide = (side) => border.filter(([, , s]) => s.includes(side));
+    const starts = onSide(inSide);
+    const [er, ec, es] = rng.pick(starts.length ? starts : border);
     const { dist, prev } = m.bfs(er, ec);
+    const ends = onSide(outSide).filter((b) => b[0] !== er || b[1] !== ec);
     let best = null, bestD = -1;
-    for (const b of border) {
+    for (const b of ends.length ? ends : border) {
       const d = dist[m.idx(b[0], b[1])];
       if (d > bestD) { bestD = d; best = b; }
     }
     const pickSide = (sides, pref) => (sides.includes(pref) ? pref : rng.pick(sides));
-    m.entrance = { r: er, c: ec, dir: pickSide(es, 3) };
-    m.exit = { r: best[0], c: best[1], dir: pickSide(best[2], 1) };
+    m.entrance = { r: er, c: ec, dir: pickSide(es, inSide) };
+    m.exit = { r: best[0], c: best[1], dir: pickSide(best[2], outSide) };
     if (mode === 'openings') {
       m.setWall(er, ec, m.entrance.dir, 0);
       m.setWall(best[0], best[1], m.exit.dir, 0);

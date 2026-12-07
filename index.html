@@ -15,6 +15,11 @@
 
     <form id="controls" autocomplete="off">
       <details open>
+        <summary>Presets</summary>
+        <span class="row"><select id="presetSelect" aria-label="Preset"></select><button type="button" id="presetDelete" title="Delete the selected saved preset">🗑</button></span>
+        <span class="row preset-save"><input id="presetName" placeholder="Save current settings as…" aria-label="Preset name" /><button type="button" id="presetSave" title="Save preset (stored in this browser)">💾</button></span>
+      </details>
+      <details open>
         <summary>Maze</summary>
         <label>Scene name <input name="name" value="The Labyrinth" /></label>
         <label>Seed

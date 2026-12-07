@@ -54,6 +54,7 @@ def main() -> None:
                 z.writestr(rel, manifest_text)
             else:
                 z.write(f, rel)
+        z.write(ROOT / "LICENSE", "LICENSE")
     (DIST / "module.json").write_text(manifest_text)
     print(f"Wrote dist/{zip_name} ({out.stat().st_size // 1024} KB) and dist/module.json for v{version}")
 

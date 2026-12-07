@@ -64,6 +64,26 @@
     return { walls, doors };
   };
 
+  /** Up to `count` grid squares (top-left pixel corners) nearest the entrance, walking outward
+   *  through open passages only, so every square is reachable from the entrance. */
+  MG.startSquares = function (maze, L, count) {
+    const start = maze.entrance ?? { r: 0, c: 0 };
+    const { dist } = maze.bfs(start.r, start.c);
+    const cells = [];
+    for (let i = 0; i < dist.length; i++) if (dist[i] >= 0) cells.push([dist[i], i]);
+    cells.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out = [];
+    const per = L.cp / L.g; // squares per cell side
+    for (const [, i] of cells) {
+      const r = Math.floor(i / maze.cols), c = i % maze.cols;
+      for (let dy = 0; dy < per && out.length < count; dy++)
+        for (let dx = 0; dx < per && out.length < count; dx++)
+          out.push([L.cellX(c) + dx * L.g, L.cellY(r) + dy * L.g]);
+      if (out.length >= count) break;
+    }
+    return out;
+  };
+
   // ---------- Lighting ----------
   MG.LIGHT_PRESETS = {
     torch:   { label: 'Torches (warm, flicker)', color: '#ff9b3d', anim: 'torch', speed: 3, intensity: 4, alpha: 0.45 },

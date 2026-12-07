@@ -59,6 +59,10 @@ The new scene opens with everything in place. The map image is saved in your `Da
 
 > **Tip:** each maze comes from a *seed*, a short phrase like `howling-vault-417`. Type the same seed again to get the same maze. The dialog remembers the rest of your settings for next time.
 
+**Presets:** pick a ready-made style from the **Presets** menu at the top of the dialog: *Classic dungeon*, *Horror crawl*, *Garden maze*, *Frozen caverns*, *Infernal forge* or *Blueprint*. To keep your own setup, type a name under the menu and click 💾. Saved presets belong to the world, so every GM in it can use them. A preset changes the maze's style, never its name, seed or size.
+
+**The party is ready to go:** each player's assigned character gets a token right by the entrance, and the entrance and exit are on opposite walls. To skip the tokens, untick *Place player characters at the entrance*.
+
 ---
 
 ## ⚙️ What you can set
@@ -69,7 +73,7 @@ The new scene opens with everything in place. The map image is saved in your `Da
 | **Rooms & doors** | Number and size of rooms, exits per room, doors on room exits and in corridors, % secret, % locked, secret shortcuts through walls |
 | **Look** | 6 themes, wall thickness, image resolution, baked-in grid, torch sconces, treasure chests |
 | **Lighting** | Darkness level or a preset (pitch black / gloomy / fully lit), global illumination, wall lights (torch, candle, arcane, eerie, hellfire, lantern) with spacing and radius, room lights, entrance and exit lights, glowing treasure dead ends |
-| **Scene** | Image folder, grid distance and units (taken from your game system), a hidden GM-only drawing of the solution path, whether to open the scene when done |
+| **Scene** | Image folder, grid distance and units (taken from your game system), a hidden GM-only drawing of the solution path, player tokens at the entrance, whether to open the scene when done |
 
 <details>
 <summary>📸 See the Lighting and Scene options</summary>
@@ -154,6 +158,12 @@ The web page also has a darkness preview that shows how each light is blocked by
 
 ---
 
+## 📜 License and changes
+
+Free to use and modify under the [MIT License](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for what's new in each version.
+
+---
+
 ## 🐞 Problems or ideas?
 
 Please [open an issue](https://github.com/tritoch99/foundry-maze-generator/issues). Mention your Foundry version, and any red error message or error from the browser console (F12).
@@ -179,7 +189,15 @@ tools/package_module.py         builds dist/module.json + dist/maze-generator.zi
 1. On GitHub, go to **Releases** → **Draft a new release**.
 2. Create a tag like `v1.1.0`, then click **Publish**.
 
-The *Release module* workflow builds the module for that version and attaches `module.json` and `maze-generator.zip` to the release. The manifest URL above always points at the latest release, so Foundry users get the update automatically. You don't need to edit the version in `module.json` by hand.
+The *Release module* workflow builds the module for that version and attaches `module.json` and `maze-generator.zip` to the release. The manifest URL above always points at the latest release, so Foundry users get the update automatically. You don't need to edit the version in `module.json` by hand. Add a line to `CHANGELOG.md` for each release.
+
+**Listing on foundryvtt.com** (so people can find it in Foundry's own module browser)
+
+1. Sign in at [foundryvtt.com](https://foundryvtt.com) and submit a new package with the id `maze-generator`.
+2. Once Foundry staff approve it, open the package's admin page and add a version: paste the release's `module.json` link, for example `https://github.com/tritoch99/foundry-maze-generator/releases/download/v1.1.0/module.json`.
+3. Repeat step 2 for each new release.
+
+Foundry's own *Package Submission* guide has the current details.
 
 **Local testing**
 - Run `python3 -m http.server 8765` in the repo, then open `http://localhost:8765/dev/foundry-mock.html?gen=13` (or `11` / `12`).

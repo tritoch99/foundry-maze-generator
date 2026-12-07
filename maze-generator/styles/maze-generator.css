@@ -59,9 +59,14 @@
   align-items: center;
   margin-top: 2px;
 }
-.maze-generator-dialog .mg-row input {
+.maze-generator-dialog .mg-row input,
+.maze-generator-dialog .mg-row select {
   flex: 1;
   margin: 0;
+  min-width: 0;
+}
+.maze-generator-dialog .mg-presets .mg-row + .mg-row {
+  margin-top: 6px;
 }
 .maze-generator-dialog .mg-row button {
   flex: 0 0 32px;

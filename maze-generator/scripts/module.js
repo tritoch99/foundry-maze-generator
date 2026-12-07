@@ -51,7 +51,12 @@
       hint: 'Folder inside the Data directory where generated maze images are uploaded.',
       scope: 'world', config: true, type: String, default: 'maze-maps',
     });
+    game.settings.register(MODULE_ID, 'presets', {
+      scope: 'world', config: false, type: Object, default: {},
+    });
   });
+
+  const savedPresets = () => ({ ...(game.settings.get(MODULE_ID, 'presets') ?? {}) });
 
   Hooks.once('ready', () => {
     const mod = game.modules.get(MODULE_ID);
@@ -94,6 +99,16 @@
     return `
 <div class="mg-layout">
   <div class="mg-controls">
+    <fieldset class="mg-presets"><legend>Presets</legend>
+      <span class="mg-row">
+        <select class="mg-preset-select" aria-label="Preset">${MG.presetOptionsHTML(savedPresets())}</select>
+        <button type="button" class="mg-preset-delete" title="Delete the selected saved preset"><i class="fas fa-trash"></i></button>
+      </span>
+      <span class="mg-row">
+        <input type="text" class="mg-preset-name" placeholder="Save current settings as…" aria-label="Preset name">
+        <button type="button" class="mg-preset-save" title="Save preset"><i class="fas fa-save"></i></button>
+      </span>
+    </fieldset>
     <fieldset><legend>Maze</legend>
       ${f.text(v, 'name', 'Scene name')}
       <label>Seed<span class="mg-row"><input type="text" name="seed" value="${esc(v.seed)}"><button type="button" class="mg-reroll" title="New random seed"><i class="fas fa-dice"></i></button></span></label>
@@ -139,6 +154,7 @@
       ${f.text(v, 'imageFolder', 'Image folder (in Data)')}
       <div class="mg-grid2">${f.num(v, 'gridDistance', 'Grid distance', 0.1, 1000, 0.1)}${f.text(v, 'gridUnits', 'Units')}</div>
       ${f.chk(v, 'includeSolution', 'Hidden GM drawing of the solution path')}
+      ${f.chk(v, 'placeTokens', 'Place player characters at the entrance')}
       ${f.chk(v, 'openScene', 'Open the scene when it is created')}
     </fieldset>
   </div>
@@ -224,8 +240,46 @@
       } else if (n === 'darkness' || n === 'globalLight') {
         els.ambient.value = 'custom';
       }
-      if (['name', 'imageFolder', 'gridUnits', 'includeSolution', 'openScene'].includes(n)) return;
+      if (!n || ['name', 'imageFolder', 'gridUnits', 'includeSolution', 'openScene', 'placeTokens'].includes(n)) return;
       schedule();
+    });
+
+    // ---- presets
+    const presetSel = root.querySelector('.mg-preset-select');
+    const presetName = root.querySelector('.mg-preset-name');
+    const refreshPresets = (selectKey = '') => {
+      presetSel.innerHTML = MG.presetOptionsHTML(savedPresets());
+      presetSel.value = selectKey;
+    };
+    presetSel.addEventListener('change', () => {
+      const values = MG.presetByKey(presetSel.value, savedPresets());
+      if (!values) return;
+      MG.writeForm(form, MG.applyPreset(MG.readForm(form), values));
+      if (presetSel.value.startsWith('saved:')) presetName.value = presetSel.value.slice(6);
+      draw();
+    });
+    const savePreset = async () => {
+      const name = presetName.value.trim();
+      if (!name) return ui.notifications.warn(`${TITLE}: type a name for the preset first.`);
+      const all = savedPresets();
+      all[name] = MG.presetValues(MG.readForm(form));
+      await game.settings.set(MODULE_ID, 'presets', all);
+      refreshPresets(`saved:${name}`);
+      ui.notifications.info(`${TITLE}: saved preset "${name}".`);
+    };
+    root.querySelector('.mg-preset-save').addEventListener('click', (ev) => { ev.preventDefault(); savePreset(); });
+    presetName.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); savePreset(); }
+    });
+    root.querySelector('.mg-preset-delete').addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      if (!presetSel.value.startsWith('saved:')) return ui.notifications.warn(`${TITLE}: only your saved presets can be deleted.`);
+      const name = presetSel.value.slice(6);
+      const all = savedPresets();
+      delete all[name];
+      await game.settings.set(MODULE_ID, 'presets', all);
+      refreshPresets();
+      ui.notifications.info(`${TITLE}: deleted preset "${name}".`);
     });
     form.addEventListener('change', (ev) => { if (ev.target.matches('.mg-ov-walls, .mg-ov-solution')) draw(); });
     root.querySelector('.mg-reroll')?.addEventListener('click', (ev) => {
@@ -325,6 +379,29 @@
     );
   }
 
+  /** Token data for every player's assigned character, placed on open squares by the entrance. */
+  async function partyTokens(built) {
+    const actors = [];
+    for (const user of game.users ?? []) {
+      const actor = user.character;
+      if (user.isGM || !actor || actors.some((a) => a.id === actor.id)) continue;
+      actors.push(actor);
+    }
+    if (!actors.length) return [];
+    const squares = MG.startSquares(built.maze, built.L, actors.length);
+    const tokens = [];
+    for (let i = 0; i < actors.length && i < squares.length; i++) {
+      try {
+        const [x, y] = squares[i];
+        const doc = await actors[i].getTokenDocument({ x, y });
+        tokens.push(doc.toObject());
+      } catch (e) {
+        console.warn(`${MODULE_ID} | could not place a token for ${actors[i].name}`, e);
+      }
+    }
+    return tokens;
+  }
+
   /**
    * Generates a maze and creates a Scene. `values` uses the dialog's field names
    * (see MazeGen.DEFAULT_VALUES); anything omitted falls back to the defaults.
@@ -360,6 +437,8 @@
     const data = MG.sceneData(built, imagePath);
     delete data._stats;
     for (const d of data.drawings) d.author = game.user.id;
+    const wantTokens = values.placeTokens === undefined ? true : values.placeTokens === true || values.placeTokens === 'on';
+    if (wantTokens) data.tokens = await partyTokens(built);
     const scene = await Scene.create(data);
     if (!scene) throw new Error('scene creation was cancelled');
 
@@ -372,7 +451,8 @@
     const open = values.openScene === undefined ? true : values.openScene === true || values.openScene === 'on';
     if (open) await scene.view();
     ui.notifications.info(
-      `${TITLE}: created "${scene.name}" with ${data.walls.length} walls and ${data.lights.length} lights.`
+      `${TITLE}: created "${scene.name}" with ${data.walls.length} walls and ${data.lights.length} lights` +
+        (data.tokens.length ? `, and placed ${data.tokens.length} player token${data.tokens.length === 1 ? '' : 's'} at the entrance.` : '.')
     );
     return scene;
   }

@@ -14,6 +14,97 @@
     lightPreset: 'torch', lightSpacing: 4, lightDim: 30, lightBright: 15,
     roomLights: true, roomColor: '#ffb85c', entranceLights: true, deadEndGlow: 20,
     version: 'v12', imageFolder: 'maze-maps', gridDistance: 5, gridUnits: 'ft', includeSolution: true,
+    openScene: true, placeTokens: true,
+  };
+
+  /** Fields a preset never changes: the maze's identity, size and where the scene goes. */
+  MG.PRESET_KEEP = ['name', 'seed', 'cols', 'rows', 'imageFolder', 'gridDistance', 'gridUnits', 'version', 'openScene', 'placeTokens'];
+
+  /** Built-in presets. Each is applied on top of DEFAULT_VALUES, so unlisted style fields reset. */
+  MG.BUILTIN_PRESETS = {
+    classic: { label: 'Classic dungeon', values: {} },
+    horror: {
+      label: 'Horror crawl',
+      values: {
+        theme: 'crypt', algorithm: 'prim', braid: 5, roomCount: 2,
+        corridorDoors: 10, secretChance: 30, lockedChance: 25, secretShortcuts: 2,
+        ambient: 'black', darkness: 100, globalLight: false,
+        lightPreset: 'eerie', lightSpacing: 7, lightDim: 20, lightBright: 5,
+        roomLights: false, entranceLights: true, deadEndGlow: 10,
+      },
+    },
+    garden: {
+      label: 'Garden maze (open air)',
+      values: {
+        theme: 'hedge', algorithm: 'backtracker', braid: 20, entrances: 'openings',
+        roomCount: 2, roomDoors: false, corridorDoors: 0, secretChance: 0, lockedChance: 0, secretShortcuts: 0,
+        wallThickness: 34, drawSconces: false,
+        ambient: 'day', darkness: 0, globalLight: true,
+        lightSpacing: 0, roomLights: false, entranceLights: false, deadEndGlow: 15,
+      },
+    },
+    frost: {
+      label: 'Frozen caverns',
+      values: {
+        theme: 'cavern', algorithm: 'growingTree', braid: 25, roomCount: 4, roomMax: 4,
+        corridorDoors: 0, roomDoors: false, secretChance: 0, secretShortcuts: 1,
+        ambient: 'dim', darkness: 60, lightPreset: 'magic', lightSpacing: 5, lightDim: 25, lightBright: 10,
+        roomLights: true, roomColor: '#9fd4ff', deadEndGlow: 20,
+      },
+    },
+    inferno: {
+      label: 'Infernal forge',
+      values: {
+        theme: 'infernal', algorithm: 'kruskal', braid: 30, roomCount: 3,
+        corridorDoors: 6, lockedChance: 40,
+        ambient: 'dim', darkness: 80, lightPreset: 'hellfire', lightSpacing: 4, lightDim: 30, lightBright: 10,
+        roomLights: true, roomColor: '#ff6a2b', deadEndGlow: 25,
+      },
+    },
+    blueprint: {
+      label: 'Blueprint (planning map)',
+      values: {
+        theme: 'blueprint', bakeGrid: true, drawSconces: false, drawTreasure: false,
+        ambient: 'day', darkness: 0, globalLight: true, lightSpacing: 0, roomLights: false,
+        entranceLights: false, deadEndGlow: 0,
+      },
+    },
+  };
+
+  /** The style part of a values object: everything a preset stores. */
+  MG.presetValues = function (values) {
+    const out = {};
+    for (const [k, v] of Object.entries(values)) if (k in MG.DEFAULT_VALUES && !MG.PRESET_KEEP.includes(k)) out[k] = v;
+    return out;
+  };
+
+  /** Applies a preset's values to the current values, keeping identity/size fields. */
+  MG.applyPreset = function (current, presetValues) {
+    const kept = {};
+    for (const k of MG.PRESET_KEEP) if (k in current) kept[k] = current[k];
+    return { ...MG.DEFAULT_VALUES, ...MG.presetValues(presetValues || {}), ...kept };
+  };
+
+  const escHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** <option>s for a preset menu. Keys are "builtin:<id>" or "saved:<name>". */
+  MG.presetOptionsHTML = function (saved = {}) {
+    const builtin = Object.entries(MG.BUILTIN_PRESETS)
+      .map(([id, p]) => `<option value="builtin:${escHTML(id)}">${escHTML(p.label)}</option>`).join('');
+    const names = Object.keys(saved).sort((a, b) => a.localeCompare(b));
+    const mine = names.map((n) => `<option value="saved:${escHTML(n)}">${escHTML(n)}</option>`).join('');
+    return `<option value="">Choose a preset…</option><optgroup label="Built-in">${builtin}</optgroup>` +
+      (mine ? `<optgroup label="Saved">${mine}</optgroup>` : '');
+  };
+
+  /** Resolves a preset menu key to its values, or null. */
+  MG.presetByKey = function (key, saved = {}) {
+    if (!key) return null;
+    const [kind, ...rest] = key.split(':');
+    const id = rest.join(':');
+    if (kind === 'builtin') return MG.BUILTIN_PRESETS[id]?.values ?? null;
+    if (kind === 'saved') return saved[id] ?? null;
+    return null;
   };
 
   /** Ambient presets: [darkness %, global light] */

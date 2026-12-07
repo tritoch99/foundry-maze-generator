@@ -318,10 +318,42 @@
     download(new Blob([JSON.stringify(info.scene, null, 2)], { type: 'application/json' }), `${info.base}.json`);
   }
 
+  // ---------- presets (saved ones live in this browser's localStorage) ----------
+  const PRESET_STORE = 'maze-generator-presets';
+  const presetSel = $('presetSelect'), presetName = $('presetName');
+  const savedPresets = () => { try { return JSON.parse(localStorage.getItem(PRESET_STORE)) || {}; } catch { return {}; } };
+  const refreshPresets = (key = '') => { presetSel.innerHTML = MG.presetOptionsHTML(savedPresets()); presetSel.value = key; };
+  presetSel.addEventListener('change', () => {
+    const values = MG.presetByKey(presetSel.value, savedPresets());
+    if (!values) return;
+    MG.writeForm(form, MG.applyPreset(MG.readForm(form), values));
+    if (presetSel.value.startsWith('saved:')) presetName.value = presetSel.value.slice(6);
+    schedule();
+  });
+  const savePreset = () => {
+    const name = presetName.value.trim();
+    if (!name) { presetName.focus(); return; }
+    const all = savedPresets();
+    all[name] = MG.presetValues(MG.readForm(form));
+    localStorage.setItem(PRESET_STORE, JSON.stringify(all));
+    refreshPresets(`saved:${name}`);
+  };
+  $('presetSave').addEventListener('click', savePreset);
+  presetName.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); savePreset(); } });
+  $('presetDelete').addEventListener('click', () => {
+    if (!presetSel.value.startsWith('saved:')) return;
+    const all = savedPresets();
+    delete all[presetSel.value.slice(6)];
+    localStorage.setItem(PRESET_STORE, JSON.stringify(all));
+    refreshPresets();
+  });
+  refreshPresets();
+
   // ---------- wiring ----------
   const AMBIENT = MG.AMBIENT;
   form.addEventListener('input', (ev) => {
     const n = ev.target.name;
+    if (!n) return; // preset controls handle themselves
     if (n === 'ambient' && AMBIENT[ev.target.value]) {
       const [d, gl] = AMBIENT[ev.target.value];
       form.elements.darkness.value = d;

@@ -55,6 +55,19 @@
       },
       modules: new Map([['maze-generator', { id: 'maze-generator' }]]),
     };
+    // Players: two with characters (one character assigned twice), one without, plus the GM.
+    const mkActor = (id, name) => ({
+      id, name,
+      getTokenDocument: async (d) => ({ toObject: () => ({ name, actorId: id, width: 1, height: 1, ...d }) }),
+    });
+    const aria = mkActor('actorAria', 'Aria'), brom = mkActor('actorBrom', 'Brom');
+    game.users = [
+      { isGM: true, character: mkActor('actorGM', 'GM pet') },
+      { isGM: false, character: aria },
+      { isGM: false, character: brom },
+      { isGM: false, character: aria },
+      { isGM: false, character: null },
+    ];
     window.ui = { notifications: { info: (m) => log('INFO', m), warn: (m) => log('WARN', m), error: (m) => log('ERROR', m) } };
 
     // ---- FilePicker
