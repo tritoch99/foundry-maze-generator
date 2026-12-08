@@ -5,6 +5,8 @@
  *   const api = game.modules.get('maze-generator').api;
  *   api.open();                                   // show the dialog
  *   await api.createScene({ cols: 20, rows: 20, theme: 'hedge', seed: 'abc' }); // no dialog
+ *   await api.shift();                            // shifting labyrinth: next layout
+ *   await api.shift({ to: 1 });                   // back to the original layout
  */
 (() => {
   const MG = window.MazeGen;
@@ -60,7 +62,7 @@
 
   Hooks.once('ready', () => {
     const mod = game.modules.get(MODULE_ID);
-    if (mod) mod.api = { open: openGenerator, createScene: createMazeScene, MazeGen: MG };
+    if (mod) mod.api = { open: openGenerator, createScene: createMazeScene, shift: (opts) => shiftLabyrinth(opts), MazeGen: MG };
   });
 
   // ---------------------------------------------------------------- sidebar button
@@ -150,6 +152,19 @@
       ${f.chk(v, 'entranceLights', 'Light the entrance &amp; exit')}
       ${f.range(v, 'deadEndGlow', 'Glowing dead ends', 0, 100)}
     </fieldset>
+    <fieldset class="mg-shifting"><legend>Shifting labyrinth</legend>
+      ${f.chk(v, 'shiftEnabled', 'Walls shift during play')}
+      <div class="mg-shift-opts">
+        <div class="mg-grid2">${f.num(v, 'shiftPhases', 'Layouts', 2, 6)}${f.sel(v, 'shiftAmount', 'How much moves', MG.SHIFT_AMOUNTS)}</div>
+        <div class="mg-grid2">
+          ${f.sel(v, 'shiftOrder', 'Order', { cycle: 'In turn (1, 2, 3, 1…)', random: 'Random' })}
+          ${f.num(v, 'shiftEveryRounds', 'Every N combat rounds (0 = off)', 0, 99)}
+        </div>
+        ${f.chk(v, 'shiftResetFog', 'Reset explored fog of war on each shift')}
+        ${f.chk(v, 'shiftChat', 'Announce shifts in chat')}
+        <label>Sound when the walls move (optional)<span class="mg-row"><input type="text" name="shiftSound" value="${esc(v.shiftSound)}" placeholder="path/to/sound.ogg"><button type="button" class="mg-sound-browse" title="Browse"><i class="fas fa-file-audio"></i></button></span></label>
+      </div>
+    </fieldset>
     <fieldset><legend>Scene</legend>
       ${f.text(v, 'imageFolder', 'Image folder (in Data)')}
       <div class="mg-grid2">${f.num(v, 'gridDistance', 'Grid distance', 0.1, 1000, 0.1)}${f.text(v, 'gridUnits', 'Units')}</div>
@@ -163,6 +178,7 @@
     <div class="mg-overlays">
       <label class="mg-check"><input type="checkbox" class="mg-ov-walls"> Show walls &amp; doors</label>
       <label class="mg-check"><input type="checkbox" class="mg-ov-solution"> Show solution</label>
+      <label class="mg-phase-wrap">Layout <select class="mg-phase"></select></label>
     </div>
     <p class="mg-stats"></p>
     <p class="mg-warn"></p>
@@ -196,7 +212,20 @@
       // Paint the preview at a reduced resolution; geometry is identical in grid units.
       const previewPx = Math.max(12, Math.min(full.gridPx, Math.floor(1100 / Math.max(squaresW, squaresH))));
       const cfg = { ...full, gridPx: previewPx };
-      const built = MG.buildAll(cfg);
+      const shifting = full.shifting.enabled;
+      root.querySelector('.mg-shift-opts').hidden = !shifting;
+      const phaseSel = root.querySelector('.mg-phase');
+      phaseSel.closest('.mg-phase-wrap').hidden = !shifting;
+      const count = shifting ? full.shifting.phases : 1;
+      const want = Math.min(count - 1, Math.max(0, parseInt(phaseSel.value, 10) || 0));
+      if (phaseSel.options.length !== count) {
+        phaseSel.innerHTML = Array.from({ length: count }, (_, i) => `<option value="${i}">${i + 1} of ${count}</option>`).join('');
+      }
+      phaseSel.value = String(want);
+      // Only build phases up to the one shown (each phase shifts the previous one).
+      const built = shifting
+        ? MG.buildPhases({ ...cfg, shifting: { ...full.shifting, phases: want + 1 } })[want]
+        : MG.buildAll(cfg);
       MG.renderMap(canvas, built.maze, built.L, built.segs, built.lights, cfg, cfg.seed);
       const ctx = canvas.getContext('2d');
       if (root.querySelector('.mg-ov-walls')?.checked) {
@@ -223,7 +252,8 @@
       const s = built.segs;
       root.querySelector('.mg-stats').textContent =
         `${W}×${H}px · ${squaresW}×${squaresH} squares · ${s.walls.length} walls · ` +
-        `${s.doors.filter((d) => d.kind === 'door').length} doors · ${s.doors.filter((d) => d.kind === 'secret').length} secret · ${built.lights.length} lights`;
+        `${s.doors.filter((d) => d.kind === 'door').length} doors · ${s.doors.filter((d) => d.kind === 'secret').length} secret · ${built.lights.length} lights` +
+        (shifting ? ` · ${count} layouts` : '');
       root.querySelector('.mg-warn').textContent =
         W > 16384 || H > 16384 ? 'Too large for a browser canvas: reduce the size, corridor width or pixels per square.'
         : W > 8192 || H > 8192 ? 'Large image: it may load slowly for players.' : '';
@@ -240,7 +270,8 @@
       } else if (n === 'darkness' || n === 'globalLight') {
         els.ambient.value = 'custom';
       }
-      if (!n || ['name', 'imageFolder', 'gridUnits', 'includeSolution', 'openScene', 'placeTokens'].includes(n)) return;
+      if (!n || ['name', 'imageFolder', 'gridUnits', 'includeSolution', 'openScene', 'placeTokens',
+        'shiftOrder', 'shiftEveryRounds', 'shiftResetFog', 'shiftChat', 'shiftSound'].includes(n)) return;
       schedule();
     });
 
@@ -281,7 +312,16 @@
       refreshPresets();
       ui.notifications.info(`${TITLE}: deleted preset "${name}".`);
     });
-    form.addEventListener('change', (ev) => { if (ev.target.matches('.mg-ov-walls, .mg-ov-solution')) draw(); });
+    form.addEventListener('change', (ev) => { if (ev.target.matches('.mg-ov-walls, .mg-ov-solution, .mg-phase')) draw(); });
+    root.querySelector('.mg-sound-browse')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      try {
+        const FP = filePicker();
+        new FP({ type: 'audio', current: els.shiftSound.value, callback: (path) => { els.shiftSound.value = path; } }).render(true);
+      } catch (e) {
+        ui.notifications.warn(`${TITLE}: ${e.message}`);
+      }
+    });
     root.querySelector('.mg-reroll')?.addEventListener('click', (ev) => {
       ev.preventDefault();
       els.seed.value = MG.randomSeed();
@@ -402,6 +442,181 @@
     return tokens;
   }
 
+  // ---------------------------------------------------------------- shifting labyrinth
+  /** The full-size map image as a locked tile, so a shift can swap the picture without redrawing the canvas. */
+  function mapTile(L, src) {
+    const tile = {
+      texture: { src }, x: 0, y: 0, width: L.width, height: L.height, rotation: 0, alpha: 1,
+      hidden: false, locked: true, elevation: 0, sort: 0,
+      flags: { [MODULE_ID]: { mazeImage: true } },
+    };
+    if (generation() < 12) { delete tile.elevation; delete tile.sort; tile.overhead = false; tile.z = 0; }
+    return tile;
+  }
+
+  /** Compact per-layout data kept in the scene's flags: walls as arrays, lights as [x, y, type]. */
+  function packPhases(datas, images) {
+    const types = [], typeIndex = new Map();
+    const phases = datas.map((data, i) => {
+      const lights = data.lights.map((l) => {
+        const { x, y, ...rest } = l;
+        const key = JSON.stringify(rest);
+        if (!typeIndex.has(key)) { typeIndex.set(key, types.length); types.push(rest); }
+        return [Math.round(x), Math.round(y), typeIndex.get(key)];
+      });
+      const sol = data.drawings.find((d) => d.flags?.[MODULE_ID]?.kind === 'solution');
+      return {
+        img: images[i],
+        walls: data.walls.map((w) => [...w.c, w.door, w.ds]),
+        lights,
+        solution: sol ? { x: sol.x, y: sol.y, shape: sol.shape } : null,
+      };
+    });
+    return { lightTypes: types, phases };
+  }
+
+  const shiftState = (scene) => scene?.flags?.[MODULE_ID]?.shifting ?? null;
+  const isActiveGM = () => (game.users?.activeGM ? game.users.activeGM.isSelf : !!game.user?.isGM);
+  const wallKey = (c, door) => `${c.map(Math.round).join(',')}|${door ?? 0}`;
+  const lightKey = (x, y, kind) => `${Math.round(x)},${Math.round(y)}|${kind}`;
+  let shiftBusy = false;
+
+  /**
+   * Moves a shifting labyrinth to its next layout (or to layout `to`, counting from 1).
+   * Only walls the generator made are touched; doors, rooms and the outer wall never move.
+   */
+  async function shiftLabyrinth({ scene, to } = {}) {
+    if (!game.user?.isGM) { ui.notifications.warn(`${TITLE}: only a GM can shift the labyrinth.`); return null; }
+    scene ??= canvas?.scene;
+    if (typeof scene === 'string') scene = game.scenes.get(scene) ?? game.scenes.getName(scene);
+    const st = shiftState(scene);
+    if (!st?.phases?.length) { ui.notifications.warn(`${TITLE}: this scene is not a shifting labyrinth.`); return null; }
+    if (shiftBusy) return null;
+    shiftBusy = true;
+    try {
+      const n = st.phases.length, cur = st.current ?? 0;
+      let next;
+      if (to !== undefined && to !== null) {
+        next = Math.round(Number(to)) - 1;
+        if (!(next >= 0 && next < n)) throw new Error(`layout ${to} does not exist (this labyrinth has ${n})`);
+      } else if (st.order === 'random') {
+        next = (cur + 1 + Math.floor(Math.random() * (n - 1))) % n;
+      } else {
+        next = (cur + 1) % n;
+      }
+      if (next === cur) return scene;
+      const ph = st.phases[next];
+      const types = st.lightTypes ?? [];
+
+      // Walls: keep the ones that stay (door states survive), create the new ones, then delete the old.
+      const wantWalls = new Map(ph.walls.map((w) => [wallKey(w.slice(0, 4), w[4]), w]));
+      const delWalls = [];
+      for (const w of scene.walls) {
+        if (!w.flags?.[MODULE_ID]?.maze) continue;
+        const k = wallKey(w.c, w.door);
+        if (wantWalls.has(k)) wantWalls.delete(k);
+        else delWalls.push(w.id);
+      }
+      const newWalls = [...wantWalls.values()].map(([x1, y1, x2, y2, door, ds]) => MG.wallDoc(x1, y1, x2, y2, door, ds));
+
+      // Lights: same idea, keyed by position and kind, so torches on walls that stayed are untouched.
+      const wantLights = new Map();
+      for (const [x, y, t] of ph.lights) {
+        const type = types[t];
+        if (type) wantLights.set(lightKey(x, y, type.flags?.[MODULE_ID]?.kind), { ...foundry.utils.deepClone(type), x, y });
+      }
+      const delLights = [];
+      for (const l of scene.lights) {
+        const kind = l.flags?.[MODULE_ID]?.kind;
+        if (!kind) continue;
+        const k = lightKey(l.x, l.y, kind);
+        if (wantLights.has(k)) wantLights.delete(k);
+        else delLights.push(l.id);
+      }
+
+      const tile = scene.tiles.find((t) => t.flags?.[MODULE_ID]?.mazeImage);
+      const sceneUpdate = { [`flags.${MODULE_ID}.shifting.current`]: next };
+      if (!tile) sceneUpdate['background.src'] = ph.img;
+
+      await Promise.all([
+        newWalls.length ? scene.createEmbeddedDocuments('Wall', newWalls) : null,
+        wantLights.size ? scene.createEmbeddedDocuments('AmbientLight', [...wantLights.values()]) : null,
+        tile ? tile.update({ 'texture.src': ph.img }) : null,
+      ]);
+      const sol = scene.drawings.find((d) => d.flags?.[MODULE_ID]?.kind === 'solution');
+      await Promise.all([
+        delWalls.length ? scene.deleteEmbeddedDocuments('Wall', delWalls) : null,
+        delLights.length ? scene.deleteEmbeddedDocuments('AmbientLight', delLights) : null,
+        sol && ph.solution ? sol.update({ x: ph.solution.x, y: ph.solution.y, shape: ph.solution.shape }) : null,
+        scene.update(sceneUpdate),
+      ]);
+
+      if (st.resetFog && canvas?.scene?.id === scene.id) {
+        try { await canvas.fog.reset(); } catch (e) { console.warn(`${MODULE_ID} | fog reset failed`, e); }
+      }
+      if (st.chat) {
+        const CM = CONFIG.ChatMessage?.documentClass;
+        await CM?.create({ content: '<p><em>The walls grind and shift… the labyrinth is no longer the same.</em></p>', speaker: { alias: scene.name } });
+      }
+      if (st.sound) {
+        const AH = foundry.audio?.AudioHelper ?? (typeof AudioHelper !== 'undefined' ? AudioHelper : undefined); // eslint-disable-line no-undef
+        try { AH?.play({ src: st.sound, volume: 0.8, autoplay: true, loop: false }, true); } catch (e) { console.warn(`${MODULE_ID} | sound failed`, e); }
+      }
+      ui.notifications.info(
+        `${TITLE}: "${scene.name}" shifted to layout ${next + 1} of ${n} (${newWalls.length} walls added, ${delWalls.length} removed).`
+      );
+      return scene;
+    } catch (err) {
+      console.error(`${MODULE_ID} |`, err);
+      ui.notifications.error(`${TITLE}: shifting failed: ${err.message}`);
+      return null;
+    } finally {
+      shiftBusy = false;
+    }
+  }
+
+  // Scene controls: a "Shift the Labyrinth" button in the token tools, for the GM on a shifting scene.
+  let controlsShowShift = false;
+  Hooks.on('getSceneControlButtons', (controls) => {
+    controlsShowShift = !!(game.user?.isGM && shiftState(canvas?.scene));
+    const tool = { name: 'maze-shift', title: 'Shift the Labyrinth', icon: 'fas fa-dungeon', button: true, visible: controlsShowShift };
+    if (Array.isArray(controls)) {
+      // v11/v12: an array of control groups
+      const group = controls.find((c) => c.name === 'token');
+      group?.tools?.push({ ...tool, onClick: () => shiftLabyrinth() });
+    } else {
+      // v13: an object of control groups, each with an object of tools
+      const group = controls?.tokens ?? controls?.token;
+      if (group?.tools) group.tools[tool.name] = { ...tool, order: Object.keys(group.tools).length, onChange: () => shiftLabyrinth() };
+    }
+  });
+
+  function refreshControls() {
+    const want = !!(game.user?.isGM && shiftState(canvas?.scene));
+    if (want === controlsShowShift || !ui.controls) return;
+    if (generation() >= 13) ui.controls.render({ reset: true });
+    else ui.controls.initialize();
+  }
+
+  Hooks.on('canvasReady', () => {
+    const st = shiftState(canvas?.scene);
+    if (st?.phases) {
+      // Warm the texture cache so a shift swaps the picture instantly for everyone.
+      const load = foundry.canvas?.loadTexture ?? (typeof loadTexture === 'function' ? loadTexture : null); // eslint-disable-line no-undef
+      for (const p of st.phases) if (p.img && load) Promise.resolve(load(p.img)).catch(() => {});
+    }
+    refreshControls();
+  });
+
+  Hooks.on('updateCombat', (combat, changed, options) => {
+    if (!('round' in (changed ?? {})) || options?.direction === -1 || !isActiveGM()) return;
+    const scene = combat.scene ?? canvas?.scene;
+    const every = shiftState(scene)?.everyRounds ?? 0;
+    const round = changed.round;
+    if (!every || round <= 1 || (round - 1) % every !== 0) return;
+    shiftLabyrinth({ scene });
+  });
+
   /**
    * Generates a maze and creates a Scene. `values` uses the dialog's field names
    * (see MazeGen.DEFAULT_VALUES); anything omitted falls back to the defaults.
@@ -416,29 +631,44 @@
       ...values,
       version: versionKey(),
     });
-    const built = MG.buildAll(cfg);
+    const phases = MG.buildPhases(cfg);
+    const built = phases[0];
     if (built.tooBig) throw new Error(`map would be ${built.L.width}×${built.L.height}px, too large for a browser canvas`);
+    const shifting = phases.length > 1;
 
-    ui.notifications.info(`${TITLE}: painting "${cfg.name}"…`);
-    const canvasEl = document.createElement('canvas');
-    MG.renderMap(canvasEl, built.maze, built.L, built.segs, built.lights, cfg, cfg.seed);
-    const { blob, ext } = await canvasToBlob(canvasEl);
-    canvasEl.width = canvasEl.height = 0; // free memory
-
-    const fileName = `${MG.slug(cfg.name)}-${MG.slug(cfg.seed)}.${ext}`;
-    const file = new File([blob], fileName, { type: blob.type });
     const FP = filePicker();
     const source = uploadSource();
     await ensureDirectory(FP, source, cfg.imageFolder);
-    const res = await FP.upload(source, cfg.imageFolder, file, {}, { notify: false });
-    if (!res || res.status === 'error') throw new Error(`image upload failed${res?.message ? ': ' + res.message : ''}`);
-    const imagePath = res.path ?? (cfg.imageFolder ? `${cfg.imageFolder}/${fileName}` : fileName);
+    const images = [];
+    for (let i = 0; i < phases.length; i++) {
+      const p = phases[i];
+      ui.notifications.info(`${TITLE}: painting "${cfg.name}"${shifting ? ` (layout ${i + 1} of ${phases.length})` : ''}…`);
+      const canvasEl = document.createElement('canvas');
+      MG.renderMap(canvasEl, p.maze, p.L, p.segs, p.lights, cfg, cfg.seed);
+      const { blob, ext } = await canvasToBlob(canvasEl);
+      canvasEl.width = canvasEl.height = 0; // free memory
+      const fileName = `${MG.slug(cfg.name)}-${MG.slug(cfg.seed)}${shifting ? `-p${i + 1}` : ''}.${ext}`;
+      const file = new File([blob], fileName, { type: blob.type });
+      const res = await FP.upload(source, cfg.imageFolder, file, {}, { notify: false });
+      if (!res || res.status === 'error') throw new Error(`image upload failed${res?.message ? ': ' + res.message : ''}`);
+      images.push(res.path ?? (cfg.imageFolder ? `${cfg.imageFolder}/${fileName}` : fileName));
+    }
+    const imagePath = images[0];
 
     const data = MG.sceneData(built, imagePath);
     delete data._stats;
     for (const d of data.drawings) d.author = game.user.id;
     const wantTokens = values.placeTokens === undefined ? true : values.placeTokens === true || values.placeTokens === 'on';
     if (wantTokens) data.tokens = await partyTokens(built);
+    if (shifting) {
+      data.tiles = [mapTile(built.L, imagePath)];
+      const { enabled, phases: _n, ...opts } = cfg.shifting;
+      data.flags[MODULE_ID].shifting = {
+        ...opts,
+        current: 0,
+        ...packPhases(phases.map((p, i) => MG.sceneData(p, images[i])), images),
+      };
+    }
     const scene = await Scene.create(data);
     if (!scene) throw new Error('scene creation was cancelled');
 
@@ -452,6 +682,7 @@
     if (open) await scene.view();
     ui.notifications.info(
       `${TITLE}: created "${scene.name}" with ${data.walls.length} walls and ${data.lights.length} lights` +
+        (shifting ? ` (${phases.length} shifting layouts)` : '') +
         (data.tokens.length ? `, and placed ${data.tokens.length} player token${data.tokens.length === 1 ? '' : 's'} at the entrance.` : '.')
     );
     return scene;

@@ -14,6 +14,7 @@
       c: [x1, y1, x2, y2].map(Math.round),
       move: MOVE_NORMAL, light: SENSE_NORMAL, sight: SENSE_NORMAL, sound: SENSE_NORMAL,
       dir: 0, door, ds,
+      flags: { 'maze-generator': { maze: true } },
     };
   }
 
@@ -43,6 +44,10 @@
       flags: { 'maze-generator': { kind: 'solution' } },
     };
   }
+
+  MG.wallDoc = wallDoc;
+  MG.lightDoc = lightDoc;
+  MG.solutionDrawing = solutionDrawing;
 
   /**
    * Builds a Foundry VTT Scene document (as plain JSON) for "Import Data".

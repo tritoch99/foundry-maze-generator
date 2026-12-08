@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- **Shifting labyrinth.** Tick *Walls shift during play* to make 2–6 layouts of the same maze. During play the GM presses **Shift the Labyrinth** in the token controls (or runs `api.shift()` from a macro), or the maze shifts on its own every N combat rounds. Walls, the map image, torches and the GM solution path all change together. Rooms, doors, the outer wall, the entrance and the exit never move, every layout is fully connected, and open doors stay open. Optional chat message, sound and fog-of-war reset.
+- Generated walls are now tagged with `flags.maze-generator.maze`, so macros can tell them from walls you add yourself.
+
 ## 1.1.0
 
 - **Presets.** Pick a built-in style (Classic dungeon, Horror crawl, Garden maze, Frozen caverns, Infernal forge, Blueprint) or save your own. Saved presets are stored in the world, so every GM in it can use them. A preset changes the style, not the maze's name, seed or size.

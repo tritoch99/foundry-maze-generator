@@ -15,6 +15,8 @@
     roomLights: true, roomColor: '#ffb85c', entranceLights: true, deadEndGlow: 20,
     version: 'v12', imageFolder: 'maze-maps', gridDistance: 5, gridUnits: 'ft', includeSolution: true,
     openScene: true, placeTokens: true,
+    shiftEnabled: false, shiftPhases: 3, shiftAmount: 'moderate', shiftOrder: 'cycle',
+    shiftEveryRounds: 0, shiftResetFog: false, shiftChat: true, shiftSound: '',
   };
 
   /** Fields a preset never changes: the maze's identity, size and where the scene goes. */
@@ -196,6 +198,16 @@
       gridDistance,
       gridUnits: String(v.gridUnits ?? '').trim(),
       includeSolution: bool('includeSolution'),
+      shifting: {
+        enabled: bool('shiftEnabled'),
+        phases: int('shiftPhases', 2, 6),
+        amount: MG.SHIFT_AMOUNTS[v.shiftAmount] ? v.shiftAmount : 'moderate',
+        order: v.shiftOrder === 'random' ? 'random' : 'cycle',
+        everyRounds: int('shiftEveryRounds', 0, 99),
+        resetFog: bool('shiftResetFog'),
+        chat: bool('shiftChat'),
+        sound: String(v.shiftSound ?? '').trim(),
+      },
     };
   };
 
@@ -207,6 +219,25 @@
     const segs = MG.computeSegments(maze, L);
     const lights = MG.placeLights(maze, L, cfg, cfg.lighting, cfg.seed);
     return { cfg, maze, L, segs, lights, tooBig };
+  };
+
+  /**
+   * Builds every phase of a shifting labyrinth: phase 0 is the normal maze, and each later phase
+   * is the previous one shifted. Torches stay put unless their wall moved. Returns built objects.
+   */
+  MG.buildPhases = function (cfg) {
+    const first = MG.buildAll(cfg);
+    const phases = [first];
+    const n = cfg.shifting?.enabled ? cfg.shifting.phases : 1;
+    const fraction = MG.SHIFT_AMOUNTS[cfg.shifting?.amount]?.fraction ?? 0.25;
+    for (let i = 1; i < n; i++) {
+      const prev = phases[i - 1];
+      const maze = MG.shiftMaze(prev.maze, MG.makeRng(`${cfg.seed}-shift-${i}`), fraction);
+      const segs = MG.computeSegments(maze, first.L);
+      const lights = MG.placeLights(maze, first.L, cfg, cfg.lighting, cfg.seed, { base: prev.lights, phase: i });
+      phases.push({ cfg, maze, L: first.L, segs, lights, tooBig: first.tooBig });
+    }
+    return phases;
   };
 
   /** Foundry scene document data for a built maze. */

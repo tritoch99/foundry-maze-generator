@@ -99,8 +99,11 @@
    *   roomLights, roomColor, entranceLights, deadEndGlow (0..1), gridDistance}
    * Returns [{x,y,dim,bright,color,alpha,anim:{type,speed,intensity},kind,wall:{x,y,dir}|null}]
    */
-  MG.placeLights = function (maze, L, cfg, lc, seed) {
-    const rng = MG.makeRng(seed + '-lights');
+  MG.placeLights = function (maze, L, cfg, lc, seed, opts = {}) {
+    // opts.base: the previous phase's lights (shifting labyrinth). Non-torch lights are kept as
+    // they are, torches whose wall still stands are kept, and only displaced torches are re-placed.
+    const base = opts.base || null;
+    const rng = MG.makeRng(seed + '-lights' + (base ? `-p${opts.phase || 0}` : ''));
     const lights = [];
     const preset = MG.LIGHT_PRESETS[lc.preset] || MG.LIGHT_PRESETS.torch;
     const mk = (x, y, o) => ({
@@ -109,9 +112,42 @@
       color: o.color || preset.color,
       alpha: o.alpha ?? preset.alpha,
       anim: o.anim || { type: preset.anim, speed: preset.speed, intensity: preset.intensity },
-      kind: o.kind, wall: o.wall || null,
+      kind: o.kind, wall: o.wall || null, cell: o.cell || null,
     });
+    const placeTorches = (lights, placed) => {
+      const cells = [];
+      for (let r = 0; r < maze.rows; r++) for (let c = 0; c < maze.cols; c++) if (!(lc.roomLights && inRoom(r, c))) cells.push([r, c]);
+      rng.shuffle(cells);
+      const minD2 = lc.spacing * lc.spacing;
+      for (const [r, c] of cells) {
+        if (placed.some(([pr, pc]) => (pr - r) ** 2 + (pc - c) ** 2 < minD2)) continue;
+        const sides = [0, 1, 2, 3].filter((d) => maze.hasWall(r, c, d) && !maze.doors.has(maze.edgeKey(r, c, d)));
+        if (!sides.length) continue;
+        const d = rng.pick(sides);
+        const [cx, cy] = L.cellCenter(r, c);
+        // Mount on the wall face; the light sits slightly in front of it so walls don't clip it.
+        const wallX = cx + DC[d] * (L.cp / 2), wallY = cy + DR[d] * (L.cp / 2);
+        const inset = L.wallPx / 2 + L.g * 0.3;
+        const lx = wallX - DC[d] * inset, ly = wallY - DR[d] * inset;
+        placed.push([r, c]);
+        lights.push(mk(lx, ly, { dim: lc.dim, bright: lc.bright, kind: 'torch', wall: { x: wallX, y: wallY, dir: d }, cell: { r, c, d } }));
+      }
+    };
     const inRoom = (r, c) => maze.roomOf[maze.idx(r, c)] >= 0;
+
+    if (base) {
+      const lights = base.filter((l) => l.kind !== 'torch').map((l) => ({ ...l }));
+      const placed = [];
+      for (const t of base.filter((l) => l.kind === 'torch')) {
+        const { r, c, d } = t.cell;
+        if (maze.hasWall(r, c, d) && !maze.doors.has(maze.edgeKey(r, c, d))) {
+          lights.push({ ...t });
+          placed.push([r, c]);
+        }
+      }
+      if (lc.spacing > 0) placeTorches(lights, placed);
+      return lights;
+    }
 
     if (lc.roomLights) {
       for (const rm of maze.rooms) {
@@ -134,26 +170,7 @@
       }
     }
 
-    if (lc.spacing > 0) {
-      const cells = [];
-      for (let r = 0; r < maze.rows; r++) for (let c = 0; c < maze.cols; c++) if (!(lc.roomLights && inRoom(r, c))) cells.push([r, c]);
-      rng.shuffle(cells);
-      const placed = [];
-      const minD2 = lc.spacing * lc.spacing;
-      for (const [r, c] of cells) {
-        if (placed.some(([pr, pc]) => (pr - r) ** 2 + (pc - c) ** 2 < minD2)) continue;
-        const sides = [0, 1, 2, 3].filter((d) => maze.hasWall(r, c, d) && !maze.doors.has(maze.edgeKey(r, c, d)));
-        if (!sides.length) continue;
-        const d = rng.pick(sides);
-        const [cx, cy] = L.cellCenter(r, c);
-        // Mount on the wall face; the light sits slightly in front of it so walls don't clip it.
-        const wallX = cx + DC[d] * (L.cp / 2), wallY = cy + DR[d] * (L.cp / 2);
-        const inset = L.wallPx / 2 + L.g * 0.3;
-        const lx = wallX - DC[d] * inset, ly = wallY - DR[d] * inset;
-        placed.push([r, c]);
-        lights.push(mk(lx, ly, { dim: lc.dim, bright: lc.bright, kind: 'torch', wall: { x: wallX, y: wallY, dir: d } }));
-      }
-    }
+    if (lc.spacing > 0) placeTorches(lights, []);
 
     if (lc.deadEndGlow > 0) {
       for (let r = 0; r < maze.rows; r++)

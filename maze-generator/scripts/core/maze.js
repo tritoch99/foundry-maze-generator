@@ -409,4 +409,124 @@
     placeDoors(m, rng, cfg.doors);
     return m;
   };
+
+  // ---------- Shifting labyrinth ----------
+
+  /** Deep copy of a maze (walls, rooms, doors, entrance/exit, solution). */
+  MG.cloneMaze = function (m) {
+    const c = new Maze(m.cols, m.rows);
+    c.h.set(m.h);
+    c.v.set(m.v);
+    c.roomOf.set(m.roomOf);
+    c.rooms = m.rooms.map((r) => ({ ...r, exits: (r.exits || []).map((e) => e.slice()) }));
+    c.doors = new Map([...m.doors].map(([k, d]) => [k, { ...d }]));
+    c.entrance = m.entrance && { ...m.entrance };
+    c.exit = m.exit && { ...m.exit };
+    c.solution = m.solution.map((p) => p.slice());
+    return c;
+  };
+
+  /** Shortest path of cells from (sr,sc) to (gr,gc) through open edges, or null. */
+  function cellPath(m, sr, sc, gr, gc) {
+    const prev = new Int32Array(m.rows * m.cols).fill(-2);
+    const s = m.idx(sr, sc), g = m.idx(gr, gc);
+    prev[s] = -1;
+    const q = [s];
+    for (let qi = 0; qi < q.length && prev[g] === -2; qi++) {
+      const i = q[qi];
+      for (const [nr, nc] of m.openNeighbours(Math.floor(i / m.cols), i % m.cols)) {
+        const j = m.idx(nr, nc);
+        if (prev[j] === -2) { prev[j] = i; q.push(j); }
+      }
+    }
+    if (prev[g] === -2) return null;
+    const path = [];
+    for (let i = g; i >= 0; i = prev[i]) path.push([Math.floor(i / m.cols), i % m.cols]);
+    return path.reverse();
+  }
+
+  /** Recomputes the entrance→exit solution path after walls change. */
+  MG.solveMaze = function (m) {
+    m.solution = m.entrance && m.exit ? cellPath(m, m.entrance.r, m.entrance.c, m.exit.r, m.exit.c) || [] : [];
+    return m.solution;
+  };
+
+  MG.SHIFT_AMOUNTS = {
+    slight: { label: 'Slight (a few walls move)', fraction: 0.1 },
+    moderate: { label: 'Moderate', fraction: 0.25 },
+    drastic: { label: 'Drastic (much of the maze changes)', fraction: 0.5 },
+  };
+
+  /**
+   * Returns a shifted copy of `m`. Each swap opens one inner wall, which closes a loop, then
+   * closes a different passage on that loop, so every cell stays reachable. Rooms, room exits,
+   * doors, the outer wall, and the entrance/exit never change.
+   */
+  MG.shiftMaze = function (m, rng, fraction) {
+    const out = MG.cloneMaze(m);
+    const { rows, cols, h, v } = out;
+    const n = rows * cols;
+    // Interior edges get ids: cell*2 = its right edge, cell*2+1 = its bottom edge.
+    const edgeArr = (e) => {
+      const cell = e >> 1, r = Math.floor(cell / cols), c = cell % cols;
+      return e & 1 ? [h, (r + 1) * cols + c] : [v, r * (cols + 1) + c + 1];
+    };
+    const wallAt = (e) => { const [a, i] = edgeArr(e); return a[i] === 1; };
+    const setAt = (e, val) => { const [a, i] = edgeArr(e); a[i] = val; };
+    // Movable: both cells outside rooms and no door. Rooms and doors never change, so precompute.
+    const movable = new Uint8Array(n * 2);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const cell = r * cols + c;
+        if (out.roomOf[cell] >= 0) continue;
+        if (c + 1 < cols && out.roomOf[cell + 1] < 0 && !out.doors.has(out.edgeKey(r, c, 1))) movable[cell * 2] = 1;
+        if (r + 1 < rows && out.roomOf[cell + cols] < 0 && !out.doors.has(out.edgeKey(r, c, 2))) movable[cell * 2 + 1] = 1;
+      }
+    // Standing movable walls, with O(1) add/remove.
+    const list = [], pos = new Int32Array(n * 2).fill(-1);
+    const add = (e) => { pos[e] = list.length; list.push(e); };
+    const remove = (e) => { const i = pos[e], last = list.pop(); if (last !== e) { list[i] = last; pos[last] = i; } pos[e] = -1; };
+    for (let e = 0; e < n * 2; e++) if (movable[e] && wallAt(e)) add(e);
+
+    const seen = new Int32Array(n), prev = new Int32Array(n), queue = new Int32Array(n);
+    let stamp = 0;
+    // Shortest open path between two cells; returns the movable edges along it, or null.
+    const pathEdges = (s, g) => {
+      stamp++;
+      seen[s] = stamp; prev[s] = -1;
+      let qh = 0, qt = 0;
+      queue[qt++] = s;
+      while (qh < qt && seen[g] !== stamp) {
+        const i = queue[qh++], r = Math.floor(i / cols), c = i % cols;
+        const visit = (j) => { if (seen[j] !== stamp) { seen[j] = stamp; prev[j] = i; queue[qt++] = j; } };
+        if (r > 0 && h[r * cols + c] === 0) visit(i - cols);
+        if (r + 1 < rows && h[(r + 1) * cols + c] === 0) visit(i + cols);
+        if (c > 0 && v[r * (cols + 1) + c] === 0) visit(i - 1);
+        if (c + 1 < cols && v[r * (cols + 1) + c + 1] === 0) visit(i + 1);
+      }
+      if (seen[g] !== stamp) return null;
+      const edges = [];
+      for (let j = g; prev[j] >= 0; j = prev[j]) {
+        const i = prev[j], lo = Math.min(i, j), hi = Math.max(i, j);
+        const e = hi - lo === 1 ? lo * 2 : lo * 2 + 1;
+        if (movable[e]) edges.push(e);
+      }
+      return edges;
+    };
+
+    const target = Math.max(1, Math.round(fraction * list.length));
+    let done = 0;
+    for (let tries = 0; done < target && tries < target * 8 && list.length; tries++) {
+      const e = rng.pick(list);
+      const cell = e >> 1;
+      const closable = pathEdges(cell, e & 1 ? cell + cols : cell + 1);
+      if (!closable || !closable.length) continue;
+      const close = rng.pick(closable);
+      setAt(e, 0); remove(e);
+      setAt(close, 1); add(close);
+      done++;
+    }
+    MG.solveMaze(out);
+    return out;
+  };
 })();

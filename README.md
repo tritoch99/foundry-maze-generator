@@ -63,6 +63,10 @@ The new scene opens with everything in place. The map image is saved in your `Da
 
 **The party is ready to go:** each player's assigned character gets a token right by the entrance, and the entrance and exit are on opposite walls. To skip the tokens, untick *Place player characters at the entrance*.
 
+**Shifting labyrinth:** tick *Walls shift during play* and the maze can rearrange itself mid-game. Choose how many layouts to make (2–6) and how much changes each time. In play, press **Shift the Labyrinth** (the dungeon icon in the token controls, GM only), or set it to shift on its own every few combat rounds. The scene's walls, map image, torches and solution path all change together, and the preview's *Layout* menu shows each layout before you create the scene.
+
+What never moves: rooms, doors, the outer wall, the entrance and the exit. Every layout can still be crossed from entrance to exit, no square is ever sealed off, and doors you've opened stay open. You can also have each shift announced in chat, play a sound, or reset the players' explored fog of war.
+
 ---
 
 ## ⚙️ What you can set
@@ -73,6 +77,7 @@ The new scene opens with everything in place. The map image is saved in your `Da
 | **Rooms & doors** | Number and size of rooms, exits per room, doors on room exits and in corridors, % secret, % locked, secret shortcuts through walls |
 | **Look** | 6 themes, wall thickness, image resolution, baked-in grid, torch sconces, treasure chests |
 | **Lighting** | Darkness level or a preset (pitch black / gloomy / fully lit), global illumination, wall lights (torch, candle, arcane, eerie, hellfire, lantern) with spacing and radius, room lights, entrance and exit lights, glowing treasure dead ends |
+| **Shifting labyrinth** | Number of layouts, how much moves, order (in turn or random), automatic shift every N combat rounds, fog of war reset, chat message, sound |
 | **Scene** | Image folder, grid distance and units (taken from your game system), a hidden GM-only drawing of the solution path, player tokens at the entrance, whether to open the scene when done |
 
 <details>
@@ -140,6 +145,14 @@ await api.createScene({
 });
 ```
 
+Shifting labyrinths can be moved from a macro too, for example on a timer or a trap trigger:
+
+```js
+await api.shift();            // next layout, on the scene you're viewing
+await api.shift({ to: 1 });   // back to the original layout
+await api.shift({ scene: 'The Labyrinth', to: 3 }); // a scene by name or id
+```
+
 Anything you leave out uses the default. The option names match the dialog's fields; see `DEFAULT_VALUES` in [`config.js`](maze-generator/scripts/core/config.js) for the full list. Each generated light is tagged with `flags.maze-generator.kind` (`torch`, `room`, `entrance`, `exit` or `glow`), so a macro can find and change them later.
 
 ---
@@ -154,7 +167,7 @@ Anything you leave out uses the default. The option names match the dialog's fie
   3. Right-click it → **Import Data** → pick the `.json` file.
 - **⬇ Universal VTT (.dd2vtt):** one file with the image built in, for the [Universal Battlemap Importer](https://foundryvtt.com/packages/dd-import) module. This format has no secret doors, and the importer ignores darkness settings.
 
-The web page also has a darkness preview that shows how each light is blocked by the walls.
+The web page makes fixed mazes only; shifting labyrinths need the module. The web page also has a darkness preview that shows how each light is blocked by the walls.
 
 ---
 
@@ -180,6 +193,7 @@ maze-generator/                 the Foundry module (also holds the generator cor
   styles/maze-generator.css
 index.html, css/, js/app.js     standalone web page (loads the same core scripts)
 dev/foundry-mock.html           test harness that fakes the Foundry v11/v12/v13 APIs (?gen=11|12|13)
+dev/shift-test.js               end-to-end check of shifting, run inside the harness
 tools/package_module.py         builds dist/module.json + dist/maze-generator.zip
 .github/workflows/release.yml   attaches those two files to each GitHub release
 ```
@@ -201,4 +215,5 @@ Foundry's own *Package Submission* guide has the current details.
 
 **Local testing**
 - Run `python3 -m http.server 8765` in the repo, then open `http://localhost:8765/dev/foundry-mock.html?gen=13` (or `11` / `12`).
+- To test shifting there, run `await import('./shift-test.js').then((m) => m.run())` in the browser console; `problems` should be empty.
 - To try it in a real Foundry, symlink `maze-generator/` into `Data/modules/`.

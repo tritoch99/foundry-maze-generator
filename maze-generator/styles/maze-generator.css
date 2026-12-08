@@ -97,7 +97,8 @@
 }
 .maze-generator-dialog .mg-overlays {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   margin-top: 4px;
 }
 .maze-generator-dialog .mg-stats {
@@ -113,3 +114,7 @@
 .maze-generator-dialog .mg-warn:empty {
   display: none;
 }
+
+.maze-generator-form [hidden] { display: none !important; }
+.maze-generator-form .mg-phase-wrap { display: inline-flex; align-items: center; gap: 0.4em; }
+.maze-generator-form .mg-phase-wrap select { width: auto; }

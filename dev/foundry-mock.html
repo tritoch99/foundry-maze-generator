@@ -27,7 +27,7 @@
     <header class="directory-header"><div class="header-actions action-buttons"><button>Create Scene</button><button>Create Folder</button></div></header>
     <p id="gen"></p>
   </section>
-  <main><div id="result"></div><pre id="log"></pre></main>
+  <main><div id="controls"></div><p id="sceneInfo"></p><canvas id="sceneCanvas" style="max-width:100%"></canvas><div id="result"></div><pre id="log"></pre></main>
 
   <script>
     const G = parseInt(new URLSearchParams(location.search).get('gen') || '13', 10);
@@ -78,6 +78,7 @@
       static async upload(src, path, file, body, opts) {
         mockLog.push(['upload', src, path, file.name, file.type, file.size, opts]);
         window.lastUpload = file;
+        uploads[`${path}/${file.name}`] = file;
         return { status: 'success', path: `${path}/${file.name}`, message: 'ok' };
       }
     }
@@ -144,23 +145,123 @@
       document.head.append(s);
     }
 
-    // ---- Scene
+    // ---- Scene with embedded documents (just enough for the shifting labyrinth)
+    let nextId = 1;
+    const setPath = (obj, path, val) => {
+      const parts = path.split('.');
+      let o = obj;
+      for (const p of parts.slice(0, -1)) o = o[p] ??= {};
+      o[parts.at(-1)] = val;
+    };
+    const applyUpdate = (doc, u) => {
+      for (const [k, v] of Object.entries(u)) {
+        if (k.includes('.')) setPath(doc, k, v);
+        else if (v && typeof v === 'object' && !Array.isArray(v) && doc[k] && typeof doc[k] === 'object') Object.assign(doc[k], v);
+        else doc[k] = v;
+      }
+    };
+    const COLL = { Wall: 'walls', AmbientLight: 'lights', Tile: 'tiles', Drawing: 'drawings', Token: 'tokens' };
+    // Foundry stores light/tile/drawing coordinates as integers.
+    const clean = (type, d) => { if (type !== 'Wall') { d.x = Math.round(d.x ?? 0); d.y = Math.round(d.y ?? 0); } return d; };
+    window.mockStats = { created: {}, deleted: {} };
+    class MockScene {
+      constructor(data) {
+        Object.assign(this, structuredClone(data));
+        this.id = 'scene' + nextId++;
+        for (const [type, key] of Object.entries(COLL)) this[key] = (data[key] || []).map((d) => this._mkDoc(type, structuredClone(d)));
+      }
+      _mkDoc(type, d) {
+        clean(type, d);
+        d.id = 'doc' + nextId++;
+        d.update = async (u) => { applyUpdate(d, u); mockLog.push(['update' + type, Object.keys(u)]); renderScene(); return d; };
+        return d;
+      }
+      async createEmbeddedDocuments(type, list) {
+        if (type === 'Wall' && list.some((w) => !w.flags?.['maze-generator']?.maze)) throw new Error('unflagged wall');
+        const docs = list.map((d) => this._mkDoc(type, structuredClone(d)));
+        this[COLL[type]].push(...docs);
+        mockStats.created[type] = (mockStats.created[type] || 0) + docs.length;
+        renderScene();
+        return docs;
+      }
+      async deleteEmbeddedDocuments(type, ids) {
+        const key = COLL[type], set = new Set(ids);
+        const before = this[key].length;
+        this[key] = this[key].filter((d) => !set.has(d.id));
+        if (before - this[key].length !== ids.length) throw new Error('deleted unknown ids');
+        mockStats.deleted[type] = (mockStats.deleted[type] || 0) + ids.length;
+        renderScene();
+        return ids;
+      }
+      async update(u) { applyUpdate(this, u); mockLog.push(['update', Object.keys(u)]); renderScene(); return this; }
+      async createThumbnail(o) { mockLog.push(['thumb', o.img]); return { thumb: 'data:thumb' }; }
+      async view() {
+        mockLog.push(['view']);
+        canvas.scene = this;
+        Hooks.callAll('canvasReady', canvas);
+        renderScene();
+      }
+    }
     window.Scene = {
       create: async (data) => {
         window.lastSceneData = data;
         mockLog.push(['Scene.create', data.name]);
-        return {
-          name: data.name,
-          createThumbnail: async (o) => { mockLog.push(['thumb', o.img]); return { thumb: 'data:thumb' }; },
-          update: async (u) => mockLog.push(['update', Object.keys(u)]),
-          view: async () => {
-            mockLog.push(['view']);
-            const url = URL.createObjectURL(window.lastUpload);
-            document.getElementById('result').innerHTML = `<h3>Created: ${data.name}</h3><img src="${url}">`;
-          },
-        };
+        const sc = new MockScene(data);
+        game.scenes.push(sc);
+        return sc;
       },
     };
+    game.scenes = Object.assign([], { get(id) { return this.find((s) => s.id === id); }, getName(n) { return this.find((s) => s.name === n); } });
+    game.users.activeGM = { isSelf: true };
+    window.canvas = { scene: null, fog: { reset: async () => mockLog.push(['fogReset']) } };
+    window.CONFIG = { ChatMessage: { documentClass: { create: async (d) => { mockLog.push(['chat', d.content]); return d; } } } };
+    const audio = { play: (o) => mockLog.push(['sound', o.src]) };
+    window.mockTextures = [];
+    const loadTex = async (src) => { mockTextures.push(src); };
+    // Scene controls: re-run getSceneControlButtons like Foundry does on (re)render.
+    window.ui.controls = {
+      _build() {
+        if (G >= 13) { const c = { tokens: { name: 'tokens', tools: { select: { name: 'select' } } } }; Hooks.callAll('getSceneControlButtons', c); this.tools = Object.values(c.tokens.tools); }
+        else { const c = [{ name: 'token', tools: [{ name: 'select' }] }]; Hooks.callAll('getSceneControlButtons', c); this.tools = c[0].tools; }
+        const t = this.tools.find((x) => x.name === 'maze-shift');
+        document.getElementById('controls').innerHTML = t?.visible ? '<button id="shiftBtn">⟳ Shift the Labyrinth</button>' : '';
+        document.getElementById('shiftBtn')?.addEventListener('click', () => (t.onClick ?? t.onChange)());
+      },
+      render(o) { mockLog.push(['controls.render', o]); this._build(); },
+      initialize() { mockLog.push(['controls.initialize']); this._build(); },
+    };
+    if (G >= 12) foundry.audio = { AudioHelper: audio };
+    if (G >= 13) foundry.canvas = { loadTexture: loadTex };
+    foundry.utils.deepClone = (o) => structuredClone(o);
+    window.__mockAudio = audio; window.__mockLoadTex = loadTex;
+    if (G < 13) { const s2 = document.createElement('script'); s2.textContent = `function loadTexture(src) { return window.__mockLoadTex(src); }${G < 12 ? ' const AudioHelper = window.__mockAudio;' : ''}`; document.head.append(s2); }
+
+    // Draws the current scene: map image (tile texture, else background) with walls and lights over it.
+    window.uploads = {};
+    let renderQueued = false;
+    function renderScene() {
+      if (renderQueued) return; renderQueued = true;
+      setTimeout(async () => {
+        renderQueued = false;
+        const sc = canvas.scene; if (!sc) return;
+        const tile = sc.tiles.find((t) => t.flags?.['maze-generator']?.mazeImage);
+        const src = tile ? tile.texture.src : sc.background.src;
+        const file = uploads[src];
+        const cv = document.getElementById('sceneCanvas');
+        cv.width = sc.width; cv.height = sc.height;
+        const ctx = cv.getContext('2d');
+        if (file) { const img = await createImageBitmap(file); ctx.drawImage(img, 0, 0); }
+        ctx.lineWidth = 4; ctx.lineCap = 'round';
+        for (const w of sc.walls) {
+          ctx.strokeStyle = w.door ? (w.ds === 1 ? '#3f3' : '#3bb0ff') : '#ff3b3b';
+          ctx.beginPath(); ctx.moveTo(w.c[0], w.c[1]); ctx.lineTo(w.c[2], w.c[3]); ctx.stroke();
+        }
+        ctx.fillStyle = '#ff0';
+        for (const l of sc.lights) { ctx.beginPath(); ctx.arc(l.x, l.y, 6, 0, 7); ctx.fill(); }
+        document.getElementById('sceneInfo').textContent =
+          `${sc.name}: image ${src.split('/').pop()} · ${sc.walls.length} walls · ${sc.lights.length} lights · layout ${(sc.flags?.['maze-generator']?.shifting?.current ?? 0) + 1}`;
+      }, 0);
+    }
   </script>
   <script src="../maze-generator/scripts/core/maze.js"></script>
   <script src="../maze-generator/scripts/core/geometry.js"></script>
@@ -173,6 +274,7 @@
     Hooks.callAll('ready');
     const dirEl = document.getElementById('scenes');
     Hooks.callAll('renderSceneDirectory', {}, G >= 13 ? dirEl : [dirEl], {});
+    ui.controls._build();
     log('Module API:', Object.keys(game.modules.get('maze-generator').api || {}));
   </script>
 </body>
