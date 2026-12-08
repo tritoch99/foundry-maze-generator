@@ -220,21 +220,6 @@ tools/package_module.py         builds dist/module.json + dist/shifting-labyrint
 .github/workflows/release.yml   attaches those two files to each GitHub release
 ```
 
-**Releasing a new version**
-
-1. On GitHub, go to **Releases** → **Draft a new release**.
-2. Create a tag like `v1.1.0`, then click **Publish**.
-
-The *Release module* workflow builds the module for that version and attaches `module.json` and `shifting-labyrinths.zip` to the release. The manifest URL above always points at the latest release, so Foundry users get the update automatically. You don't need to edit the version in `module.json` by hand. Add a line to `CHANGELOG.md` for each release.
-
-**Listing on foundryvtt.com** (so people can find it in Foundry's own module browser)
-
-1. Sign in at [foundryvtt.com](https://foundryvtt.com) and submit a new package with the id `shifting-labyrinths`.
-2. Once Foundry staff approve it, open the package's admin page and add a version: paste the release's `module.json` link, for example `https://github.com/tritoch99/foundry-shifting-labyrinths/releases/download/v2.0.0/module.json`.
-3. Repeat step 2 for each new release.
-
-Foundry's own *Package Submission* guide has the current details.
-
 **Local testing**
 - Run `python3 -m http.server 8765` in the repo, then open `http://localhost:8765/dev/foundry-mock.html?gen=13` (or `11` / `12`).
 - To test shifting there, run `await import('./shift-test.js').then((m) => m.run())` in the browser console; `problems` should be empty.
