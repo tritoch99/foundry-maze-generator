@@ -1,6 +1,6 @@
 # Publishing a GitHub release tagged like "v1.2.0" builds the module and attaches
-# module.json + maze-generator.zip to that release. Foundry users install from:
-# https://github.com/tritoch99/foundry-maze-generator/releases/latest/download/module.json
+# module.json + shifting-labyrinths.zip to that release. Foundry users install from:
+# https://github.com/tritoch99/foundry-shifting-labyrinths/releases/latest/download/module.json
 name: Release module
 
 on:
@@ -22,4 +22,4 @@ jobs:
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/module.json dist/maze-generator.zip --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/module.json dist/shifting-labyrinths.zip --clobber

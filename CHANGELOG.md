@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0
+
+- **New name: Shifting Labyrinths** (module id `shifting-labyrinths`, previously *Maze Generator*, `maze-generator`). Foundry sees it as a new module: install it from the new manifest URL, then disable Maze Generator.
+- Scenes made with Maze Generator 1.x keep working, including shifting ones. World presets, the image folder and your last dialog settings are copied over automatically.
+- Macros: use `game.modules.get('shifting-labyrinths').api`. The core is now `api.core` (was `api.MazeGen`), and new flags use the `shifting-labyrinths` scope.
+- Shows a warning if the old Maze Generator module is still enabled.
+
 ## 1.3.0
 
 - **Labyrinth panel on the map.** On a shifting scene the GM gets a small panel with a button for each layout, **Next**, **Random**, and an *Auto every N rounds* switch for combat, with the round of the next shift. No macros needed. Drag it anywhere, minimise it, or close it; the dungeon icon in the token controls shows it again.

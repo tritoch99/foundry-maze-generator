@@ -2,7 +2,7 @@
  * and light placements. Shared by the renderer and the exporters.
  */
 (function () {
-  const MG = (window.MazeGen = window.MazeGen || {});
+  const MG = (window.ShiftingLabyrinths = window.ShiftingLabyrinths || {});
   const { DR, DC } = MG;
 
   MG.computeLayout = function (maze, cfg) {

@@ -1,6 +1,6 @@
-# Maze Generator for Foundry VTT
+# Shifting Labyrinths for Foundry VTT
 
-Make a complete, ready-to-play maze scene in one click: a painted map, walls, doors (including locked and secret ones) and atmospheric lighting. Everything is set up for you, so you can drop your tokens in and play.
+**Mazes whose walls move.** Generate a complete, ready-to-play maze scene in one click: a painted map, walls, doors (including locked and secret ones) and atmospheric lighting. Then let the labyrinth rearrange itself mid-game. Press a button, or let it shift on its own every few combat rounds, and the corridors your players mapped are gone.
 
 **Works with Foundry VTT v11, v12 and v13.** It works with any game system.
 
@@ -13,21 +13,32 @@ Make a complete, ready-to-play maze scene in one click: a painted map, walls, do
 Copy this **manifest URL**:
 
 ```
-https://github.com/tritoch99/foundry-maze-generator/releases/latest/download/module.json
+https://github.com/tritoch99/foundry-shifting-labyrinths/releases/latest/download/module.json
 ```
 
 1. In Foundry's setup screen, open **Add-on Modules** → **Install Module**.
 2. Paste the URL into **Manifest URL** at the bottom, then click **Install**.
-3. Launch your world and go to **Game Settings** → **Manage Modules**. Enable **Maze Generator**.
+3. Launch your world and go to **Game Settings** → **Manage Modules**. Enable **Shifting Labyrinths**.
 
 Foundry will tell you when an update is available, and you can update from the same Add-on Modules screen.
 
 <details>
 <summary>Manual install (without the manifest URL)</summary>
 
-1. Download `maze-generator.zip` from the [latest release](https://github.com/tritoch99/foundry-maze-generator/releases/latest).
-2. Unzip it into a folder called `maze-generator` inside your Foundry user data's `Data/modules/` folder. To find your user data folder, look at *Setup → Configuration → User Data Path*.
+1. Download `shifting-labyrinths.zip` from the [latest release](https://github.com/tritoch99/foundry-shifting-labyrinths/releases/latest).
+2. Unzip it into a folder called `shifting-labyrinths` inside your Foundry user data's `Data/modules/` folder. To find your user data folder, look at *Setup → Configuration → User Data Path*.
 3. Restart Foundry and enable the module in your world.
+</details>
+
+<details>
+<summary>Coming from "Maze Generator" (version 1.x)?</summary>
+
+This module used to be called **Maze Generator**. Version 2.0 is the same module under a new name, so Foundry sees it as a new module and won't update the old one by itself:
+
+1. Install **Shifting Labyrinths** with the manifest URL above.
+2. In your world, enable **Shifting Labyrinths** and disable **Maze Generator**. You can then uninstall Maze Generator.
+
+Your maze scenes (including shifting ones), saved presets and settings carry over automatically.
 </details>
 
 ---
@@ -40,7 +51,7 @@ Foundry will tell you when an update is available, and you can update from the s
 4. Click **Create Scene**.
 
 <p align="center">
-  <img src="docs/images/screenshots/dialog-box1.png" alt="The Maze Generator window in Foundry: settings on the left, a live preview of the maze on the right" width="800">
+  <img src="docs/images/screenshots/dialog-box1.png" alt="The Shifting Labyrinths generator window in Foundry: settings on the left, a live preview of the maze on the right" width="800">
   <br><sub><i>The generator window: settings on the left, a live preview on the right.</i></sub>
 </p>
 
@@ -63,7 +74,11 @@ The new scene opens with everything in place. The map image is saved in your `Da
 
 **The party is ready to go:** each player's assigned character gets a token right by the entrance, and the entrance and exit are on opposite walls. To skip the tokens, untick *Place player characters at the entrance*.
 
-**Shifting labyrinth:** tick *Walls shift during play* and the maze can rearrange itself mid-game. Choose how many layouts to make (2–6) and how much changes each time. In play, the GM gets a small **Labyrinth** panel on the map, so no macros are needed:
+---
+
+## 🌀 Shifting labyrinths
+
+Tick *Walls shift during play* in the **Shifting labyrinth** section of the dialog, choose how many layouts to make (2–6) and how much changes each time, then create the scene. In play, the GM gets a small **Labyrinth** panel on the map, so no macros are needed:
 
 - **1 · 2 · 3 …** jump straight to a layout (the current one is highlighted).
 - **Next** and **Random** move to the next layout or a random other one.
@@ -140,7 +155,7 @@ What never moves: rooms, doors, the outer wall, the entrance and the exit. Every
 You can open the generator or create scenes from a macro:
 
 ```js
-const api = game.modules.get('maze-generator').api;
+const api = game.modules.get('shifting-labyrinths').api;
 
 api.open(); // open the generator window
 
@@ -160,7 +175,7 @@ await api.shift({ random: true }); // a random other layout
 await api.shift({ scene: 'The Labyrinth', to: 3 }); // a scene by name or id
 ```
 
-Anything you leave out uses the default. The option names match the dialog's fields; see `DEFAULT_VALUES` in [`config.js`](maze-generator/scripts/core/config.js) for the full list. Each generated light is tagged with `flags.maze-generator.kind` (`torch`, `room`, `entrance`, `exit` or `glow`), so a macro can find and change them later.
+Anything you leave out uses the default. The option names match the dialog's fields; see `DEFAULT_VALUES` in [`config.js`](shifting-labyrinths/scripts/core/config.js) for the full list. Each generated light is tagged with `flags.shifting-labyrinths.kind` (`torch`, `room`, `entrance`, `exit` or `glow`), so a macro can find and change them later.
 
 ---
 
@@ -186,22 +201,22 @@ Free to use and modify under the [MIT License](LICENSE). See [CHANGELOG.md](CHAN
 
 ## 🐞 Problems or ideas?
 
-Please [open an issue](https://github.com/tritoch99/foundry-maze-generator/issues). Mention your Foundry version, and any red error message or error from the browser console (F12).
+Please [open an issue](https://github.com/tritoch99/foundry-shifting-labyrinths/issues). Mention your Foundry version, and any red error message or error from the browser console (F12).
 
 ---
 
 ## 🛠️ For developers
 
 ```
-maze-generator/                 the Foundry module (also holds the generator core)
+shifting-labyrinths/            the Foundry module (also holds the generator core)
   module.json                   manifest
   scripts/core/                 maze algorithms, geometry & lights, painter, exporters, config
   scripts/module.js             Foundry hooks, dialog, upload, scene creation, macro API
-  styles/maze-generator.css
+  styles/shifting-labyrinths.css
 index.html, css/, js/app.js     standalone web page (loads the same core scripts)
 dev/foundry-mock.html           test harness that fakes the Foundry v11/v12/v13 APIs (?gen=11|12|13)
 dev/shift-test.js               end-to-end check of shifting, run inside the harness
-tools/package_module.py         builds dist/module.json + dist/maze-generator.zip
+tools/package_module.py         builds dist/module.json + dist/shifting-labyrinths.zip
 .github/workflows/release.yml   attaches those two files to each GitHub release
 ```
 
@@ -210,12 +225,12 @@ tools/package_module.py         builds dist/module.json + dist/maze-generator.zi
 1. On GitHub, go to **Releases** → **Draft a new release**.
 2. Create a tag like `v1.1.0`, then click **Publish**.
 
-The *Release module* workflow builds the module for that version and attaches `module.json` and `maze-generator.zip` to the release. The manifest URL above always points at the latest release, so Foundry users get the update automatically. You don't need to edit the version in `module.json` by hand. Add a line to `CHANGELOG.md` for each release.
+The *Release module* workflow builds the module for that version and attaches `module.json` and `shifting-labyrinths.zip` to the release. The manifest URL above always points at the latest release, so Foundry users get the update automatically. You don't need to edit the version in `module.json` by hand. Add a line to `CHANGELOG.md` for each release.
 
 **Listing on foundryvtt.com** (so people can find it in Foundry's own module browser)
 
-1. Sign in at [foundryvtt.com](https://foundryvtt.com) and submit a new package with the id `maze-generator`.
-2. Once Foundry staff approve it, open the package's admin page and add a version: paste the release's `module.json` link, for example `https://github.com/tritoch99/foundry-maze-generator/releases/download/v1.1.0/module.json`.
+1. Sign in at [foundryvtt.com](https://foundryvtt.com) and submit a new package with the id `shifting-labyrinths`.
+2. Once Foundry staff approve it, open the package's admin page and add a version: paste the release's `module.json` link, for example `https://github.com/tritoch99/foundry-shifting-labyrinths/releases/download/v2.0.0/module.json`.
 3. Repeat step 2 for each new release.
 
 Foundry's own *Package Submission* guide has the current details.
@@ -223,4 +238,4 @@ Foundry's own *Package Submission* guide has the current details.
 **Local testing**
 - Run `python3 -m http.server 8765` in the repo, then open `http://localhost:8765/dev/foundry-mock.html?gen=13` (or `11` / `12`).
 - To test shifting there, run `await import('./shift-test.js').then((m) => m.run())` in the browser console; `problems` should be empty.
-- To try it in a real Foundry, symlink `maze-generator/` into `Data/modules/`.
+- To try it in a real Foundry, symlink `shifting-labyrinths/` into `Data/modules/`.

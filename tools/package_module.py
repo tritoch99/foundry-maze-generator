@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Builds the Foundry release assets:
 
-    dist/maze-generator.zip   the module (module.json at the zip root)
+    dist/shifting-labyrinths.zip   the module (module.json at the zip root)
     dist/module.json          the manifest, with `version` and a `download` link pinned to this release
 
 Usage:
-    python3 tools/package_module.py                 # uses the version in maze-generator/module.json
+    python3 tools/package_module.py                 # uses the version in shifting-labyrinths/module.json
     python3 tools/package_module.py --version 1.2.0 # stamps a new version (the release workflow does this)
 
 Attach both files to a GitHub release tagged v<version>. Foundry installs from
-https://github.com/tritoch99/foundry-maze-generator/releases/latest/download/module.json
+https://github.com/tritoch99/foundry-shifting-labyrinths/releases/latest/download/module.json
 """
 import argparse
 import json
@@ -18,9 +18,9 @@ import re
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MODULE = ROOT / "maze-generator"
+MODULE = ROOT / "shifting-labyrinths"
 DIST = ROOT / "dist"
-REPO = "https://github.com/tritoch99/foundry-maze-generator"
+REPO = "https://github.com/tritoch99/foundry-shifting-labyrinths"
 
 
 def main() -> None:

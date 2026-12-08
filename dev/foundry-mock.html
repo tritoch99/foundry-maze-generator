@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Maze Generator – mock Foundry harness</title>
+  <title>Shifting Labyrinths – mock Foundry harness</title>
   <!-- Development harness: fakes just enough of the Foundry API (v11/v12/v13) to run the
        module's real code. Open with ?gen=11, ?gen=12 or ?gen=13. Not shipped with the module. -->
-  <link rel="stylesheet" href="../maze-generator/styles/maze-generator.css" />
+  <link rel="stylesheet" href="../shifting-labyrinths/styles/shifting-labyrinths.css" />
   <style>
     body { font-family: system-ui, sans-serif; background: #2b2a33; color: #eee; margin: 0; display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
     #scenes { background: #1c1b22; padding: 8px; border-right: 1px solid #444; }
@@ -53,8 +53,18 @@
         get: (m, k) => store[k],
         set: async (m, k, v) => { store[k] = v; return v; },
       },
-      modules: new Map([['maze-generator', { id: 'maze-generator' }]]),
+      modules: new Map([['shifting-labyrinths', { id: 'shifting-labyrinths' }]]),
     };
+    // ?legacy=1 seeds settings saved by the pre-2.0 "maze-generator" module, to test the migration.
+    if (new URLSearchParams(location.search).get('legacy')) {
+      localStorage.setItem('maze-generator.lastValues', JSON.stringify({ theme: 'frost', cols: 21 }));
+      const enc = (v) => (G >= 12 ? v : JSON.stringify(v)); // v11 stores JSON strings, v12+ parsed values
+      game.settings.storage = new Map([['world', [
+        { key: 'maze-generator.presets', value: enc({ 'Old favourite': { theme: 'hedge' } }) },
+        { key: 'maze-generator.imageFolder', value: enc('old-maps') },
+      ]]]);
+      game.modules.set('maze-generator', { id: 'maze-generator', active: true });
+    }
     // Players: two with characters (one character assigned twice), one without, plus the GM.
     const mkActor = (id, name) => ({
       id, name,
@@ -177,7 +187,7 @@
         return d;
       }
       async createEmbeddedDocuments(type, list) {
-        if (type === 'Wall' && list.some((w) => !w.flags?.['maze-generator']?.maze)) throw new Error('unflagged wall');
+        if (type === 'Wall' && list.some((w) => !w.flags?.['shifting-labyrinths']?.maze)) throw new Error('unflagged wall');
         const docs = list.map((d) => this._mkDoc(type, structuredClone(d)));
         this[COLL[type]].push(...docs);
         mockStats.created[type] = (mockStats.created[type] || 0) + docs.length;
@@ -244,7 +254,7 @@
       setTimeout(async () => {
         renderQueued = false;
         const sc = canvas.scene; if (!sc) return;
-        const tile = sc.tiles.find((t) => t.flags?.['maze-generator']?.mazeImage);
+        const tile = sc.tiles.find((t) => t.flags?.['shifting-labyrinths']?.mazeImage);
         const src = tile ? tile.texture.src : sc.background.src;
         const file = uploads[src];
         const cv = document.getElementById('sceneCanvas');
@@ -259,23 +269,23 @@
         ctx.fillStyle = '#ff0';
         for (const l of sc.lights) { ctx.beginPath(); ctx.arc(l.x, l.y, 6, 0, 7); ctx.fill(); }
         document.getElementById('sceneInfo').textContent =
-          `${sc.name}: image ${src.split('/').pop()} · ${sc.walls.length} walls · ${sc.lights.length} lights · layout ${(sc.flags?.['maze-generator']?.shifting?.current ?? 0) + 1}`;
+          `${sc.name}: image ${src.split('/').pop()} · ${sc.walls.length} walls · ${sc.lights.length} lights · layout ${(sc.flags?.['shifting-labyrinths']?.shifting?.current ?? 0) + 1}`;
       }, 0);
     }
   </script>
-  <script src="../maze-generator/scripts/core/maze.js"></script>
-  <script src="../maze-generator/scripts/core/geometry.js"></script>
-  <script src="../maze-generator/scripts/core/render.js"></script>
-  <script src="../maze-generator/scripts/core/export.js"></script>
-  <script src="../maze-generator/scripts/core/config.js"></script>
-  <script src="../maze-generator/scripts/module.js"></script>
+  <script src="../shifting-labyrinths/scripts/core/maze.js"></script>
+  <script src="../shifting-labyrinths/scripts/core/geometry.js"></script>
+  <script src="../shifting-labyrinths/scripts/core/render.js"></script>
+  <script src="../shifting-labyrinths/scripts/core/export.js"></script>
+  <script src="../shifting-labyrinths/scripts/core/config.js"></script>
+  <script src="../shifting-labyrinths/scripts/module.js"></script>
   <script>
     Hooks.callAll('init');
     Hooks.callAll('ready');
     const dirEl = document.getElementById('scenes');
     Hooks.callAll('renderSceneDirectory', {}, G >= 13 ? dirEl : [dirEl], {});
     ui.controls._build();
-    log('Module API:', Object.keys(game.modules.get('maze-generator').api || {}));
+    log('Module API:', Object.keys(game.modules.get('shifting-labyrinths').api || {}));
   </script>
 </body>
 </html>

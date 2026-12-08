@@ -1,6 +1,6 @@
 /* Exporters: native Foundry VTT scene JSON, Universal VTT (.dd2vtt), and a tiny ZIP writer. */
 (function () {
-  const MG = (window.MazeGen = window.MazeGen || {});
+  const MG = (window.ShiftingLabyrinths = window.ShiftingLabyrinths || {});
 
   const SENSE_NORMAL = 20; // CONST.WALL_SENSE_TYPES.NORMAL
   const MOVE_NORMAL = 20; // CONST.WALL_MOVEMENT_TYPES.NORMAL
@@ -14,7 +14,7 @@
       c: [x1, y1, x2, y2].map(Math.round),
       move: MOVE_NORMAL, light: SENSE_NORMAL, sight: SENSE_NORMAL, sound: SENSE_NORMAL,
       dir: 0, door, ds,
-      flags: { 'maze-generator': { maze: true } },
+      flags: { 'shifting-labyrinths': { maze: true } },
     };
   }
 
@@ -27,7 +27,7 @@
         animation: { type: l.anim.type || null, speed: l.anim.speed || 5, intensity: l.anim.intensity || 5, reverse: false },
         darkness: { min: 0, max: 1 },
       },
-      flags: { 'maze-generator': { kind: l.kind } },
+      flags: { 'shifting-labyrinths': { kind: l.kind } },
     };
   }
 
@@ -41,7 +41,7 @@
       shape: { type: 'p', width: Math.max(...xs) - x0, height: Math.max(...ys) - y0, points: pts.flatMap(([x, y]) => [x - x0, y - y0]) },
       strokeWidth: Math.max(4, Math.round(L.g * 0.08)), strokeColor: '#ff3366', strokeAlpha: 0.8,
       fillType: 0, hidden: true, locked: true, text: '',
-      flags: { 'maze-generator': { kind: 'solution' } },
+      flags: { 'shifting-labyrinths': { kind: 'solution' } },
     };
   }
 
@@ -85,7 +85,7 @@
       lights: lights.map(lightDoc),
       drawings,
       tokens: [], notes: [], sounds: [], templates: [], tiles: [],
-      flags: { 'maze-generator': { seed: o.cfg.seed, settings: o.cfg } },
+      flags: { 'shifting-labyrinths': { seed: o.cfg.seed, settings: o.cfg } },
       _stats: { coreVersion: CORE_VERSIONS[o.version] || CORE_VERSIONS.v12 },
     };
     if (o.version === 'v11') {

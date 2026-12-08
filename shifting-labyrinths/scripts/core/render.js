@@ -1,6 +1,6 @@
 /* Procedural map painter. Draws the maze into a canvas using a theme. */
 (function () {
-  const MG = (window.MazeGen = window.MazeGen || {});
+  const MG = (window.ShiftingLabyrinths = window.ShiftingLabyrinths || {});
   const { DR, DC } = MG;
 
   MG.THEMES = {

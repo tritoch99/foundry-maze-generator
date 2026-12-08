@@ -1,8 +1,8 @@
 /* Maze generation: grid of cells with thin walls on cell edges.
- * Pure logic, no DOM. Exposes window.MazeGen.{makeRng, generateMaze, ...}
+ * Pure logic, no DOM. Exposes window.ShiftingLabyrinths.{makeRng, generateMaze, ...}
  */
 (function () {
-  const MG = (window.MazeGen = window.MazeGen || {});
+  const MG = (window.ShiftingLabyrinths = window.ShiftingLabyrinths || {});
 
   // ---------- Seeded RNG ----------
   MG.makeRng = function (seed) {

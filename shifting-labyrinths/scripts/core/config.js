@@ -2,7 +2,7 @@
  * Used by both the standalone web app and the Foundry module.
  */
 (function () {
-  const MG = (window.MazeGen = window.MazeGen || {});
+  const MG = (window.ShiftingLabyrinths = window.ShiftingLabyrinths || {});
 
   MG.DEFAULT_VALUES = {
     name: 'The Labyrinth', seed: '', cols: 14, rows: 10, cellSquares: 2, margin: 1,

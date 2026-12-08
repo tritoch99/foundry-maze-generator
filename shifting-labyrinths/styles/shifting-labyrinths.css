@@ -1,0 +1,184 @@
+/* Shifting Labyrinths module styles: the generator dialog and the on-map Labyrinth panel. */
+.shifting-labyrinths-open {
+  flex: 1 1 100%;
+  margin-top: 4px;
+}
+
+.shifting-labyrinths-dialog .mg-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.25fr);
+  gap: 12px;
+  align-items: start;
+}
+.shifting-labyrinths-dialog .mg-controls {
+  max-height: 68vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.shifting-labyrinths-dialog fieldset {
+  margin: 0 0 8px;
+  padding: 4px 8px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+}
+.shifting-labyrinths-dialog legend {
+  font-weight: bold;
+  padding: 0 4px;
+}
+.shifting-labyrinths-dialog label {
+  display: block;
+  margin: 6px 0 0;
+}
+.shifting-labyrinths-dialog label input:not([type="checkbox"]),
+.shifting-labyrinths-dialog label select {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+}
+.shifting-labyrinths-dialog label.mg-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shifting-labyrinths-dialog label.mg-check input {
+  width: auto;
+  margin: 0;
+  flex: none;
+}
+.shifting-labyrinths-dialog input[type="color"] {
+  height: 26px;
+  padding: 1px;
+}
+.shifting-labyrinths-dialog .mg-val {
+  float: right;
+  opacity: 0.8;
+}
+.shifting-labyrinths-dialog .mg-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+}
+.shifting-labyrinths-dialog .mg-row input,
+.shifting-labyrinths-dialog .mg-row select {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.shifting-labyrinths-dialog .mg-presets .mg-row + .mg-row {
+  margin-top: 6px;
+}
+.shifting-labyrinths-dialog .mg-row button {
+  flex: 0 0 32px;
+  width: 32px;
+  margin: 0;
+  line-height: 24px;
+}
+.shifting-labyrinths-dialog .mg-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.shifting-labyrinths-dialog .mg-grid3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.shifting-labyrinths-dialog .mg-side {
+  position: sticky;
+  top: 0;
+}
+.shifting-labyrinths-dialog .mg-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+.shifting-labyrinths-dialog .mg-overlays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+}
+.shifting-labyrinths-dialog .mg-stats {
+  margin: 6px 0 0;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+.shifting-labyrinths-dialog .mg-warn {
+  margin: 4px 0 0;
+  color: #e08a2c;
+  font-size: 0.85em;
+}
+.shifting-labyrinths-dialog .mg-warn:empty {
+  display: none;
+}
+
+.shifting-labyrinths-form [hidden] { display: none !important; }
+.shifting-labyrinths-form .mg-phase-wrap { display: inline-flex; align-items: center; gap: 0.4em; }
+.shifting-labyrinths-form .mg-phase-wrap select { width: auto; }
+
+/* On-map Labyrinth panel (GM only, on shifting scenes) */
+#shifting-labyrinths-panel {
+  position: fixed;
+  z-index: 70;
+  width: 210px;
+  background: rgba(18, 16, 24, 0.92);
+  color: #eee;
+  border: 1px solid #7a7971;
+  border-radius: 6px;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-primary, 'Signika', sans-serif);
+  font-size: 13px;
+}
+#shifting-labyrinths-panel .mg-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  cursor: move;
+  user-select: none;
+  background: rgba(0, 0, 0, 0.45);
+  border-bottom: 1px solid #555;
+  border-radius: 6px 6px 0 0;
+}
+#shifting-labyrinths-panel .mg-panel-head span { flex: 1; font-weight: bold; }
+#shifting-labyrinths-panel .mg-panel-head a { cursor: pointer; opacity: 0.75; padding: 0 2px; }
+#shifting-labyrinths-panel .mg-panel-head a:hover { opacity: 1; }
+#shifting-labyrinths-panel.min .mg-panel-body { display: none; }
+#shifting-labyrinths-panel.min .mg-panel-head { border-bottom: none; border-radius: 6px; }
+#shifting-labyrinths-panel .mg-panel-body { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; }
+#shifting-labyrinths-panel .mg-panel-label { font-size: 11px; opacity: 0.7; margin-bottom: -3px; }
+#shifting-labyrinths-panel .mg-panel-row { display: flex; gap: 4px; }
+#shifting-labyrinths-panel button {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0 4px;
+  line-height: 24px;
+  font-size: 13px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #666;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#shifting-labyrinths-panel button:hover { background: rgba(255, 255, 255, 0.18); }
+#shifting-labyrinths-panel button.active { background: #6b3fb0; border-color: #b48cff; font-weight: bold; }
+#shifting-labyrinths-panel.busy button { opacity: 0.5; pointer-events: none; }
+#shifting-labyrinths-panel .mg-panel-auto { display: flex; align-items: center; gap: 4px; white-space: nowrap; margin: 0; }
+#shifting-labyrinths-panel .mg-panel-auto input[type='checkbox'] { margin: 0; width: auto; height: auto; }
+#shifting-labyrinths-panel .mg-panel-auto input[type='number'] {
+  width: 3.2em;
+  height: 22px;
+  padding: 0 2px;
+  color: inherit;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid #666;
+  border-radius: 3px;
+  text-align: center;
+}
+#shifting-labyrinths-panel .mg-panel-note { font-size: 11px; opacity: 0.75; }

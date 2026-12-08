@@ -2,7 +2,7 @@
  * image upload and scene creation. Works on Foundry v11, v12 and v13.
  *
  * Macro API:
- *   const api = game.modules.get('maze-generator').api;
+ *   const api = game.modules.get('shifting-labyrinths').api;
  *   api.open();                                   // show the dialog
  *   await api.createScene({ cols: 20, rows: 20, theme: 'hedge', seed: 'abc' }); // no dialog
  *   await api.shift();                            // shifting labyrinth: next layout
@@ -10,9 +10,10 @@
  *   await api.shift({ random: true });            // a random other layout
  */
 (() => {
-  const MG = window.MazeGen;
-  const MODULE_ID = 'maze-generator';
-  const TITLE = 'Maze Generator';
+  const MG = window.ShiftingLabyrinths;
+  const MODULE_ID = 'shifting-labyrinths';
+  const LEGACY_ID = 'maze-generator'; // this module's id before 2.0; its scenes and settings still work
+  const TITLE = 'Shifting Labyrinths';
 
   const generation = () => game.release?.generation ?? parseInt(game.version ?? game.data?.version, 10);
   const versionKey = () => (generation() >= 13 ? 'v13' : generation() >= 12 ? 'v12' : 'v11');
@@ -64,19 +65,48 @@
 
   const savedPresets = () => ({ ...(game.settings.get(MODULE_ID, 'presets') ?? {}) });
 
+  /** Copies settings saved by the module under its pre-2.0 id ("Maze Generator"), once. */
+  async function migrateLegacySettings() {
+    const parse = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } };
+    try {
+      // client settings live in localStorage
+      const last = parse(localStorage.getItem(`${LEGACY_ID}.lastValues`));
+      if (last && typeof last === 'object' && !Object.keys(game.settings.get(MODULE_ID, 'lastValues') ?? {}).length) {
+        await game.settings.set(MODULE_ID, 'lastValues', last);
+      }
+      if (!game.user?.isGM) return;
+      const world = game.settings.storage?.get('world');
+      const legacy = (key) => parse(world?.find?.((st) => st.key === `${LEGACY_ID}.${key}`)?.value);
+      const presets = legacy('presets');
+      if (presets && typeof presets === 'object' && !Object.keys(game.settings.get(MODULE_ID, 'presets') ?? {}).length) {
+        await game.settings.set(MODULE_ID, 'presets', presets);
+      }
+      const folder = legacy('imageFolder');
+      if (typeof folder === 'string' && folder && game.settings.get(MODULE_ID, 'imageFolder') === 'maze-maps') {
+        await game.settings.set(MODULE_ID, 'imageFolder', folder);
+      }
+    } catch (e) {
+      console.warn(`${MODULE_ID} | could not copy settings from Maze Generator`, e);
+    }
+  }
+
   Hooks.once('ready', () => {
+    migrateLegacySettings();
+    if (game.user?.isGM && game.modules.get(LEGACY_ID)?.active) {
+      ui.notifications.warn(`${TITLE}: the old "Maze Generator" module is still enabled. Please disable it; Shifting Labyrinths replaces it and works with its scenes.`, { permanent: true });
+    }
     const mod = game.modules.get(MODULE_ID);
-    if (mod) mod.api = { open: openGenerator, createScene: createMazeScene, shift: (opts) => shiftLabyrinth(opts), MazeGen: MG };
+    if (mod) mod.api = { open: openGenerator, createScene: createMazeScene, shift: (opts) => shiftLabyrinth(opts), core: MG };
   });
 
   // ---------------------------------------------------------------- sidebar button
   Hooks.on('renderSceneDirectory', (app, html) => {
     if (!game.user?.isGM) return;
     const root = html instanceof HTMLElement ? html : html?.[0];
-    if (!root || root.querySelector('.maze-generator-open')) return;
+    if (!root || root.querySelector('.shifting-labyrinths-open')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'maze-generator-open';
+    btn.className = 'shifting-labyrinths-open';
     btn.innerHTML = '<i class="fas fa-dungeon"></i> Generate Maze';
     btn.addEventListener('click', (ev) => { ev.preventDefault(); openGenerator(); });
     const target =
@@ -339,12 +369,12 @@
     const DialogV2 = foundry.applications?.api?.DialogV2;
     if (DialogV2) {
       const wrapper = document.createElement('div');
-      wrapper.className = 'maze-generator-form';
+      wrapper.className = 'shifting-labyrinths-form';
       wrapper.innerHTML = content;
       return DialogV2.wait({
         window: { title: TITLE, icon: 'fas fa-dungeon', resizable: true },
         position: { width: 900, height: 'auto' },
-        classes: ['maze-generator-dialog'],
+        classes: ['shifting-labyrinths-dialog'],
         // v13 accepts an element (avoids HTML sanitising of the form); v12 wants a string.
         content: generation() >= 13 ? wrapper : wrapper.outerHTML,
         buttons: [
@@ -360,7 +390,7 @@
       new Dialog(
         {
           title: TITLE,
-          content: `<form class="maze-generator-form">${content}</form>`,
+          content: `<form class="shifting-labyrinths-form">${content}</form>`,
           buttons: {
             create: { icon: '<i class="fas fa-dungeon"></i>', label: 'Create Scene', callback: (html) => resolve(MG.readForm(html[0].querySelector('form'))) },
             cancel: { icon: '<i class="fas fa-times"></i>', label: 'Cancel', callback: () => resolve(null) },
@@ -369,7 +399,7 @@
           render: (html) => wireDialog(html[0]),
           close: () => resolve(null),
         },
-        { width: 900, classes: ['dialog', 'maze-generator-dialog'], resizable: true }
+        { width: 900, classes: ['dialog', 'shifting-labyrinths-dialog'], resizable: true }
       ).render(true);
     });
   }
@@ -479,7 +509,16 @@
     return { lightTypes: types, phases };
   }
 
-  const shiftState = (scene) => scene?.flags?.[MODULE_ID]?.shifting ?? null;
+  // Our flags on a document, under the current id or the pre-2.0 one.
+  const ourFlags = (doc) => doc?.flags?.[MODULE_ID] ?? doc?.flags?.[LEGACY_ID];
+  const shiftState = (scene) => scene?.flags?.[MODULE_ID]?.shifting ?? scene?.flags?.[LEGACY_ID]?.shifting ?? null;
+  /** Scene update for changed shifting settings. A pre-2.0 scene gets its whole state copied to the new id. */
+  function shiftUpdate(scene, changes) {
+    if (scene.flags?.[MODULE_ID]?.shifting) {
+      return Object.fromEntries(Object.entries(changes).map(([k, v]) => [`flags.${MODULE_ID}.shifting.${k}`, v]));
+    }
+    return { [`flags.${MODULE_ID}.shifting`]: { ...shiftState(scene), ...changes } };
+  }
   const isActiveGM = () => (game.users?.activeGM ? game.users.activeGM.isSelf : !!game.user?.isGM);
   const wallKey = (c, door) => `${c.map(Math.round).join(',')}|${door ?? 0}`;
   const lightKey = (x, y, kind) => `${Math.round(x)},${Math.round(y)}|${kind}`;
@@ -516,7 +555,7 @@
       const wantWalls = new Map(ph.walls.map((w) => [wallKey(w.slice(0, 4), w[4]), w]));
       const delWalls = [];
       for (const w of scene.walls) {
-        if (!w.flags?.[MODULE_ID]?.maze) continue;
+        if (!ourFlags(w)?.maze) continue;
         const k = wallKey(w.c, w.door);
         if (wantWalls.has(k)) wantWalls.delete(k);
         else delWalls.push(w.id);
@@ -527,19 +566,19 @@
       const wantLights = new Map();
       for (const [x, y, t] of ph.lights) {
         const type = types[t];
-        if (type) wantLights.set(lightKey(x, y, type.flags?.[MODULE_ID]?.kind), { ...foundry.utils.deepClone(type), x, y });
+        if (type) wantLights.set(lightKey(x, y, ourFlags(type)?.kind), { ...foundry.utils.deepClone(type), x, y });
       }
       const delLights = [];
       for (const l of scene.lights) {
-        const kind = l.flags?.[MODULE_ID]?.kind;
+        const kind = ourFlags(l)?.kind;
         if (!kind) continue;
         const k = lightKey(l.x, l.y, kind);
         if (wantLights.has(k)) wantLights.delete(k);
         else delLights.push(l.id);
       }
 
-      const tile = scene.tiles.find((t) => t.flags?.[MODULE_ID]?.mazeImage);
-      const sceneUpdate = { [`flags.${MODULE_ID}.shifting.current`]: next };
+      const tile = scene.tiles.find((t) => ourFlags(t)?.mazeImage);
+      const sceneUpdate = shiftUpdate(scene, { current: next });
       if (!tile) sceneUpdate['background.src'] = ph.img;
 
       await Promise.all([
@@ -547,7 +586,7 @@
         wantLights.size ? scene.createEmbeddedDocuments('AmbientLight', [...wantLights.values()]) : null,
         tile ? tile.update({ 'texture.src': ph.img }) : null,
       ]);
-      const sol = scene.drawings.find((d) => d.flags?.[MODULE_ID]?.kind === 'solution');
+      const sol = scene.drawings.find((d) => ourFlags(d)?.kind === 'solution');
       await Promise.all([
         delWalls.length ? scene.deleteEmbeddedDocuments('Wall', delWalls) : null,
         delLights.length ? scene.deleteEmbeddedDocuments('AmbientLight', delLights) : null,
@@ -633,7 +672,7 @@
 
   function createPanel() {
     const el = document.createElement('section');
-    el.id = 'maze-generator-panel';
+    el.id = 'shifting-labyrinths-panel';
     el.innerHTML = `
       <header class="mg-panel-head" title="Drag to move">
         <i class="fas fa-dungeon"></i><span>Labyrinth</span>
@@ -670,7 +709,7 @@
       if (!a || !scene) return;
       const every = Math.max(1, Math.min(99, parseInt(el.querySelector('[data-action="every"]').value, 10) || 2));
       const auto = el.querySelector('[data-action="auto"]').checked;
-      scene.update({ [`flags.${MODULE_ID}.shifting.everyRounds`]: every, [`flags.${MODULE_ID}.shifting.auto`]: auto });
+      scene.update(shiftUpdate(scene, { everyRounds: every, auto }));
     });
 
     // Drag by the header; remember the spot for next time.
@@ -747,7 +786,7 @@
 
   /**
    * Generates a maze and creates a Scene. `values` uses the dialog's field names
-   * (see MazeGen.DEFAULT_VALUES); anything omitted falls back to the defaults.
+   * (see core.DEFAULT_VALUES); anything omitted falls back to the defaults.
    */
   async function createMazeScene(values = {}) {
     if (!game.user?.isGM) throw new Error('only a GM can generate scenes');
