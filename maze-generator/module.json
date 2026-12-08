@@ -2,7 +2,7 @@
   "id": "maze-generator",
   "title": "Maze Generator",
   "description": "Generate complete maze scenes in one click: a painted map, walls, normal, locked and secret doors, and dynamic lighting. Open it with the Generate Maze button in the Scenes sidebar.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "compatibility": {
     "minimum": "11",
     "verified": "13"

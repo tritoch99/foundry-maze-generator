@@ -7,6 +7,7 @@
  *   await api.createScene({ cols: 20, rows: 20, theme: 'hedge', seed: 'abc' }); // no dialog
  *   await api.shift();                            // shifting labyrinth: next layout
  *   await api.shift({ to: 1 });                   // back to the original layout
+ *   await api.shift({ random: true });            // a random other layout
  */
 (() => {
   const MG = window.MazeGen;
@@ -52,6 +53,9 @@
       name: 'Image folder',
       hint: 'Folder inside the Data directory where generated maze images are uploaded.',
       scope: 'world', config: true, type: String, default: 'maze-maps',
+    });
+    game.settings.register(MODULE_ID, 'panelPos', {
+      scope: 'client', config: false, type: Object, default: {},
     });
     game.settings.register(MODULE_ID, 'presets', {
       scope: 'world', config: false, type: Object, default: {},
@@ -485,7 +489,7 @@
    * Moves a shifting labyrinth to its next layout (or to layout `to`, counting from 1).
    * Only walls the generator made are touched; doors, rooms and the outer wall never move.
    */
-  async function shiftLabyrinth({ scene, to } = {}) {
+  async function shiftLabyrinth({ scene, to, random = false } = {}) {
     if (!game.user?.isGM) { ui.notifications.warn(`${TITLE}: only a GM can shift the labyrinth.`); return null; }
     scene ??= canvas?.scene;
     if (typeof scene === 'string') scene = game.scenes.get(scene) ?? game.scenes.getName(scene);
@@ -499,7 +503,7 @@
       if (to !== undefined && to !== null) {
         next = Math.round(Number(to)) - 1;
         if (!(next >= 0 && next < n)) throw new Error(`layout ${to} does not exist (this labyrinth has ${n})`);
-      } else if (st.order === 'random') {
+      } else if (random || st.order === 'random') {
         next = (cur + 1 + Math.floor(Math.random() * (n - 1))) % n;
       } else {
         next = (cur + 1) % n;
@@ -575,19 +579,137 @@
     }
   }
 
-  // Scene controls: a "Shift the Labyrinth" button in the token tools, for the GM on a shifting scene.
+  // ---------------------------------------------------------------- on-map control panel (GM only)
+  let panelEl = null;
+  let panelHidden = false; // closed with ×; the dungeon button in the token controls brings it back
+  let panelMin = false;
+
+  const autoOn = (st) => (st.auto ?? (st.everyRounds ?? 0) > 0) && (st.everyRounds ?? 0) > 0;
+
+  /** Round at which the next automatic shift happens, or null when no combat is running here. */
+  function nextAutoRound(scene, st) {
+    const combat = game.combat;
+    if (!combat?.started) return null;
+    const cs = combat.scene;
+    if (cs && cs.id !== scene.id) return null;
+    const every = st.everyRounds;
+    let r = Math.max(2, (combat.round ?? 0) + 1);
+    while ((r - 1) % every !== 0) r++;
+    return r;
+  }
+
+  function renderPanel() {
+    const scene = canvas?.scene;
+    const st = shiftState(scene);
+    if (!game.user?.isGM || !st?.phases?.length || panelHidden) {
+      panelEl?.remove();
+      panelEl = null;
+      return;
+    }
+    if (!panelEl) panelEl = createPanel();
+    const cur = st.current ?? 0;
+    const every = Math.max(1, st.everyRounds || 2);
+    const auto = autoOn(st);
+    let note = '';
+    if (auto) {
+      const next = nextAutoRound(scene, st);
+      note = next ? `Next automatic shift: round ${next}` : 'Shifts automatically once combat starts';
+    }
+    const layoutBtns = st.phases
+      .map((_, i) => `<button type="button" data-action="to" data-to="${i + 1}" class="${i === cur ? 'active' : ''}" title="Switch to layout ${i + 1}">${i + 1}</button>`)
+      .join('');
+    panelEl.classList.toggle('min', panelMin);
+    panelEl.querySelector('.mg-panel-body').innerHTML = `
+      <div class="mg-panel-label">Layout</div>
+      <div class="mg-panel-row">${layoutBtns}</div>
+      <div class="mg-panel-row">
+        <button type="button" data-action="next" title="Go to the next layout"><i class="fas fa-forward"></i> Next</button>
+        <button type="button" data-action="random" title="Jump to a random other layout"><i class="fas fa-dice"></i> Random</button>
+      </div>
+      <label class="mg-panel-auto"><input type="checkbox" data-action="auto"${auto ? ' checked' : ''}> Auto every
+        <input type="number" data-action="every" min="1" max="99" value="${every}"> rounds</label>
+      ${note ? `<div class="mg-panel-note">${esc(note)}</div>` : ''}`;
+  }
+
+  function createPanel() {
+    const el = document.createElement('section');
+    el.id = 'maze-generator-panel';
+    el.innerHTML = `
+      <header class="mg-panel-head" title="Drag to move">
+        <i class="fas fa-dungeon"></i><span>Labyrinth</span>
+        <a data-action="min" title="Minimise"><i class="fas fa-minus"></i></a>
+        <a data-action="close" title="Hide (the dungeon button in the token controls shows it again)"><i class="fas fa-times"></i></a>
+      </header>
+      <div class="mg-panel-body"></div>`;
+    const pos = game.settings.get(MODULE_ID, 'panelPos') ?? {};
+    if (Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+      el.style.left = `${Math.min(pos.left, window.innerWidth - 80)}px`;
+      el.style.top = `${Math.min(pos.top, window.innerHeight - 40)}px`;
+    } else {
+      el.style.right = '320px';
+      el.style.top = '70px';
+    }
+
+    const run = async (opts) => {
+      el.classList.add('busy');
+      try { await shiftLabyrinth({ scene: canvas.scene, ...opts }); } finally { el.classList.remove('busy'); renderPanel(); }
+    };
+    el.addEventListener('click', (ev) => {
+      const a = ev.target.closest('[data-action]');
+      if (!a) return;
+      const act = a.dataset.action;
+      if (act === 'to') run({ to: Number(a.dataset.to) });
+      else if (act === 'next') run({});
+      else if (act === 'random') run({ random: true });
+      else if (act === 'min') { panelMin = !panelMin; renderPanel(); }
+      else if (act === 'close') { panelHidden = true; renderPanel(); }
+    });
+    el.addEventListener('change', (ev) => {
+      const a = ev.target.closest('[data-action]');
+      const scene = canvas?.scene;
+      if (!a || !scene) return;
+      const every = Math.max(1, Math.min(99, parseInt(el.querySelector('[data-action="every"]').value, 10) || 2));
+      const auto = el.querySelector('[data-action="auto"]').checked;
+      scene.update({ [`flags.${MODULE_ID}.shifting.everyRounds`]: every, [`flags.${MODULE_ID}.shifting.auto`]: auto });
+    });
+
+    // Drag by the header; remember the spot for next time.
+    const head = el.querySelector('.mg-panel-head');
+    head.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('a') || ev.button !== 0) return;
+      const r = el.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+      const move = (e) => {
+        el.style.right = 'auto';
+        el.style.left = `${Math.max(0, Math.min(window.innerWidth - 60, e.clientX - dx))}px`;
+        el.style.top = `${Math.max(0, Math.min(window.innerHeight - 30, e.clientY - dy))}px`;
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        game.settings.set(MODULE_ID, 'panelPos', { left: parseFloat(el.style.left), top: parseFloat(el.style.top) });
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    document.body.append(el);
+    return el;
+  }
+
+  const togglePanel = () => { panelHidden = !panelHidden; panelMin = false; renderPanel(); };
+
+  // Scene controls: a "Labyrinth controls" button in the token tools that shows or hides the panel.
   let controlsShowShift = false;
   Hooks.on('getSceneControlButtons', (controls) => {
     controlsShowShift = !!(game.user?.isGM && shiftState(canvas?.scene));
-    const tool = { name: 'maze-shift', title: 'Shift the Labyrinth', icon: 'fas fa-dungeon', button: true, visible: controlsShowShift };
+    const tool = { name: 'maze-shift', title: 'Labyrinth controls', icon: 'fas fa-dungeon', button: true, visible: controlsShowShift };
     if (Array.isArray(controls)) {
       // v11/v12: an array of control groups
       const group = controls.find((c) => c.name === 'token');
-      group?.tools?.push({ ...tool, onClick: () => shiftLabyrinth() });
+      group?.tools?.push({ ...tool, onClick: togglePanel });
     } else {
       // v13: an object of control groups, each with an object of tools
       const group = controls?.tokens ?? controls?.token;
-      if (group?.tools) group.tools[tool.name] = { ...tool, order: Object.keys(group.tools).length, onChange: () => shiftLabyrinth() };
+      if (group?.tools) group.tools[tool.name] = { ...tool, order: Object.keys(group.tools).length, onChange: togglePanel };
     }
   });
 
@@ -605,15 +727,21 @@
       const load = foundry.canvas?.loadTexture ?? (typeof loadTexture === 'function' ? loadTexture : null); // eslint-disable-line no-undef
       for (const p of st.phases) if (p.img && load) Promise.resolve(load(p.img)).catch(() => {});
     }
+    panelHidden = false;
     refreshControls();
+    renderPanel();
   });
+  Hooks.on('updateScene', (scene) => { if (scene.id === canvas?.scene?.id) renderPanel(); });
+  for (const h of ['createCombat', 'deleteCombat', 'combatStart']) Hooks.on(h, () => renderPanel());
 
   Hooks.on('updateCombat', (combat, changed, options) => {
+    renderPanel();
     if (!('round' in (changed ?? {})) || options?.direction === -1 || !isActiveGM()) return;
     const scene = combat.scene ?? canvas?.scene;
-    const every = shiftState(scene)?.everyRounds ?? 0;
-    const round = changed.round;
-    if (!every || round <= 1 || (round - 1) % every !== 0) return;
+    const st = shiftState(scene);
+    if (!st || !autoOn(st)) return;
+    const round = changed.round, every = st.everyRounds;
+    if (round <= 1 || (round - 1) % every !== 0) return;
     shiftLabyrinth({ scene });
   });
 
@@ -665,6 +793,8 @@
       const { enabled, phases: _n, ...opts } = cfg.shifting;
       data.flags[MODULE_ID].shifting = {
         ...opts,
+        auto: opts.everyRounds > 0,
+        everyRounds: opts.everyRounds || 2,
         current: 0,
         ...packPhases(phases.map((p, i) => MG.sceneData(p, images[i])), images),
       };

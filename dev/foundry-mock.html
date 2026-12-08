@@ -193,7 +193,7 @@
         renderScene();
         return ids;
       }
-      async update(u) { applyUpdate(this, u); mockLog.push(['update', Object.keys(u)]); renderScene(); return this; }
+      async update(u) { applyUpdate(this, u); mockLog.push(['update', Object.keys(u)]); Hooks.callAll('updateScene', this, u, {}); renderScene(); return this; }
       async createThumbnail(o) { mockLog.push(['thumb', o.img]); return { thumb: 'data:thumb' }; }
       async view() {
         mockLog.push(['view']);

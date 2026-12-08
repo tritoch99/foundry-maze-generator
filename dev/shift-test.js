@@ -69,6 +69,49 @@ export async function run() {
   await tick(30);
   R.combatLayouts = { start: 3, afterRounds2to5: seen, afterGoingBack: sc.flags['maze-generator'].shifting.current + 1 };
   check('after combat', sc.flags['maze-generator'].shifting.current);
+  // On-map panel
+  const panel = () => document.getElementById('maze-generator-panel');
+  const click = async (sel) => { panel().querySelector(sel).click(); await tick(60); };
+  const P = {};
+  P.shown = !!panel();
+  P.layoutButtons = panel().querySelectorAll('[data-action="to"]').length;
+  await click('[data-action="to"][data-to="2"]');
+  P.afterClick2 = sc.flags['maze-generator'].shifting.current + 1;
+  P.activeButton = panel().querySelector('button.active')?.textContent;
+  await click('[data-action="random"]');
+  P.randomMoved = sc.flags['maze-generator'].shifting.current + 1 !== 2;
+  check('panel random', sc.flags['maze-generator'].shifting.current);
+  // turn auto off -> combat rounds no longer shift
+  const autoBox = panel().querySelector('[data-action="auto"]');
+  autoBox.checked = false;
+  autoBox.dispatchEvent(new Event('change', { bubbles: true }));
+  await tick(30);
+  P.autoFlag = sc.flags['maze-generator'].shifting.auto;
+  const cur = sc.flags['maze-generator'].shifting.current;
+  Hooks.callAll('updateCombat', { scene: sc }, { round: 7 }, { direction: 1 });
+  await tick(30);
+  P.noShiftWhenOff = sc.flags['maze-generator'].shifting.current === cur;
+  // auto on, every 3 -> shifts at round 4
+  const num = panel().querySelector('[data-action="every"]');
+  num.value = '3';
+  panel().querySelector('[data-action="auto"]').checked = true;
+  num.dispatchEvent(new Event('change', { bubbles: true }));
+  await tick(30);
+  P.every = sc.flags['maze-generator'].shifting.everyRounds;
+  game.combat = { started: true, round: 2, scene: sc };
+  Hooks.callAll('updateCombat', game.combat, {}, {});
+  await tick(30);
+  P.note = panel().querySelector('.mg-panel-note')?.textContent;
+  Hooks.callAll('updateCombat', { scene: sc }, { round: 4 }, { direction: 1 });
+  await tick(60);
+  P.shiftedAtRound4 = sc.flags['maze-generator'].shifting.current !== cur;
+  delete game.combat;
+  await click('[data-action="close"]');
+  P.closed = !panel();
+  ui.controls.tools.find((t) => t.name === 'maze-shift').onChange?.() ?? ui.controls.tools.find((t) => t.name === 'maze-shift').onClick?.();
+  await tick(20);
+  P.reopened = !!panel();
+  R.panel = P;
   R.log = document.getElementById('log').textContent.split('\n').filter(Boolean).slice(-3);
   return R;
 }

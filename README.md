@@ -63,7 +63,13 @@ The new scene opens with everything in place. The map image is saved in your `Da
 
 **The party is ready to go:** each player's assigned character gets a token right by the entrance, and the entrance and exit are on opposite walls. To skip the tokens, untick *Place player characters at the entrance*.
 
-**Shifting labyrinth:** tick *Walls shift during play* and the maze can rearrange itself mid-game. Choose how many layouts to make (2–6) and how much changes each time. In play, press **Shift the Labyrinth** (the dungeon icon in the token controls, GM only), or set it to shift on its own every few combat rounds. The scene's walls, map image, torches and solution path all change together, and the preview's *Layout* menu shows each layout before you create the scene.
+**Shifting labyrinth:** tick *Walls shift during play* and the maze can rearrange itself mid-game. Choose how many layouts to make (2–6) and how much changes each time. In play, the GM gets a small **Labyrinth** panel on the map, so no macros are needed:
+
+- **1 · 2 · 3 …** jump straight to a layout (the current one is highlighted).
+- **Next** and **Random** move to the next layout or a random other one.
+- **Auto every N rounds** shifts the maze by itself during combat. The panel shows the round of the next shift.
+
+Drag the panel by its title bar, or minimise it. If you close it, the dungeon icon in the token controls brings it back. Players never see it. The scene's walls, map image, torches and solution path all change together, and the preview's *Layout* menu shows each layout before you create the scene.
 
 What never moves: rooms, doors, the outer wall, the entrance and the exit. Every layout can still be crossed from entrance to exit, no square is ever sealed off, and doors you've opened stay open. You can also have each shift announced in chat, play a sound, or reset the players' explored fog of war.
 
@@ -150,6 +156,7 @@ Shifting labyrinths can be moved from a macro too, for example on a timer or a t
 ```js
 await api.shift();            // next layout, on the scene you're viewing
 await api.shift({ to: 1 });   // back to the original layout
+await api.shift({ random: true }); // a random other layout
 await api.shift({ scene: 'The Labyrinth', to: 3 }); // a scene by name or id
 ```
 

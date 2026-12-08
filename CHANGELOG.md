@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- **Labyrinth panel on the map.** On a shifting scene the GM gets a small panel with a button for each layout, **Next**, **Random**, and an *Auto every N rounds* switch for combat, with the round of the next shift. No macros needed. Drag it anywhere, minimise it, or close it; the dungeon icon in the token controls shows it again.
+- `api.shift({ random: true })` jumps to a random other layout.
+
 ## 1.2.0
 
 - **Shifting labyrinth.** Tick *Walls shift during play* to make 2–6 layouts of the same maze. During play the GM presses **Shift the Labyrinth** in the token controls (or runs `api.shift()` from a macro), or the maze shifts on its own every N combat rounds. Walls, the map image, torches and the GM solution path all change together. Rooms, doors, the outer wall, the entrance and the exit never move, every layout is fully connected, and open doors stay open. Optional chat message, sound and fog-of-war reset.

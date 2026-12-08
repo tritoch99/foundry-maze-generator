@@ -118,3 +118,67 @@
 .maze-generator-form [hidden] { display: none !important; }
 .maze-generator-form .mg-phase-wrap { display: inline-flex; align-items: center; gap: 0.4em; }
 .maze-generator-form .mg-phase-wrap select { width: auto; }
+
+/* On-map Labyrinth panel (GM only, on shifting scenes) */
+#maze-generator-panel {
+  position: fixed;
+  z-index: 70;
+  width: 210px;
+  background: rgba(18, 16, 24, 0.92);
+  color: #eee;
+  border: 1px solid #7a7971;
+  border-radius: 6px;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-primary, 'Signika', sans-serif);
+  font-size: 13px;
+}
+#maze-generator-panel .mg-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  cursor: move;
+  user-select: none;
+  background: rgba(0, 0, 0, 0.45);
+  border-bottom: 1px solid #555;
+  border-radius: 6px 6px 0 0;
+}
+#maze-generator-panel .mg-panel-head span { flex: 1; font-weight: bold; }
+#maze-generator-panel .mg-panel-head a { cursor: pointer; opacity: 0.75; padding: 0 2px; }
+#maze-generator-panel .mg-panel-head a:hover { opacity: 1; }
+#maze-generator-panel.min .mg-panel-body { display: none; }
+#maze-generator-panel.min .mg-panel-head { border-bottom: none; border-radius: 6px; }
+#maze-generator-panel .mg-panel-body { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; }
+#maze-generator-panel .mg-panel-label { font-size: 11px; opacity: 0.7; margin-bottom: -3px; }
+#maze-generator-panel .mg-panel-row { display: flex; gap: 4px; }
+#maze-generator-panel button {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0 4px;
+  line-height: 24px;
+  font-size: 13px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #666;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#maze-generator-panel button:hover { background: rgba(255, 255, 255, 0.18); }
+#maze-generator-panel button.active { background: #6b3fb0; border-color: #b48cff; font-weight: bold; }
+#maze-generator-panel.busy button { opacity: 0.5; pointer-events: none; }
+#maze-generator-panel .mg-panel-auto { display: flex; align-items: center; gap: 4px; white-space: nowrap; margin: 0; }
+#maze-generator-panel .mg-panel-auto input[type='checkbox'] { margin: 0; width: auto; height: auto; }
+#maze-generator-panel .mg-panel-auto input[type='number'] {
+  width: 3.2em;
+  height: 22px;
+  padding: 0 2px;
+  color: inherit;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid #666;
+  border-radius: 3px;
+  text-align: center;
+}
+#maze-generator-panel .mg-panel-note { font-size: 11px; opacity: 0.75; }
